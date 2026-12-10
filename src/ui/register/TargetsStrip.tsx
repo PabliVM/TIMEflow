@@ -7,6 +7,7 @@ import { goalPace } from '@/domain/plan';
 import type { Goal } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { PacePill } from '../goals/GoalPlan';
+import { currentWeek } from '../goals/WeekPlan';
 import { useToday } from '../hooks';
 import { Icon } from '../icons';
 import { Button, ProgressBar } from '../primitives';
@@ -43,7 +44,7 @@ export function TargetsStrip() {
           All targets
         </button>
       </header>
-      <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
         {goals.slice(0, 3).map((g) => {
           const links = snapshot.goalLinks.filter((l) => l.goalId === g.id);
           const p = goalProgress(g, links, snapshot.entries, subsByEntry);
@@ -51,15 +52,23 @@ export function TargetsStrip() {
           const m = milestoneCount(g);
           const next = (g.milestones ?? []).filter((x) => !x.achievedAt).sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999'))[0];
           const ratio = g.type === 'result' ? (m.total ? m.done / m.total : 0) : (p.ratio ?? 0);
+          const week = currentWeek(g, today, snapshot.settings.weekStartsOn);
+          const nextTask = week?.tasks.find((t) => !t.done);
           const fmt = (v: number) => (pace?.unit === 'seconds' ? formatDuration(v) : String(Math.ceil(v)));
           return (
-            <li key={g.id} className="flex flex-col gap-2 rounded-xl border border-line p-3">
+            <li key={g.id} className="flex min-w-0 flex-col gap-2 rounded-xl border border-line p-3">
               <div className="flex items-center gap-2">
                 {g.categoryId && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: categoryColor(lookup, g.categoryId) }} />}
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
                 {pace && <PacePill onTrack={pace.onTrack} />}
               </div>
               <ProgressBar ratio={ratio} />
+              {week && (
+                <p className="truncate text-xs">
+                  <span className="font-semibold tabular-nums">{week.tasks.filter((t) => t.done).length}/{week.tasks.length} tasks</span>
+                  {nextTask && <span className="text-muted"> · Next: {nextTask.title}</span>}
+                </p>
+              )}
               <p className="truncate text-xs text-muted">
                 {pace
                   ? `This week ${fmt(pace.doneThisWeek)} of ${fmt(pace.perWeekNeeded)}${pace.unit === 'sessions' ? ' sessions' : ''}`
@@ -70,7 +79,7 @@ export function TargetsStrip() {
                       : `${formatDuration(p.seconds)} · ${plural(p.count, 'session')}`}
               </p>
               <div className="flex gap-2">
-                <Button icon="plus" className="min-h-9 flex-1 px-3" onClick={() => ui.openEntryForm({ goalId: g.id, activityId: g.plan?.routine[0]?.activityId })}>
+                <Button icon="plus" className="min-h-9 flex-1 px-3" onClick={() => ui.openEntryForm({ goalId: g.id, activityId: nextTask?.activityId ?? g.plan?.routine[0]?.activityId })}>
                   Log
                 </Button>
               </div>

@@ -66,3 +66,24 @@ export interface PlanResponse {
   milestones: { name: string; target_date: string }[];
   first_week: string[];
 }
+
+/** Petición de plan semanal (cliente → /api/plan/week). */
+export interface WeekRequest {
+  today: ISODate;
+  weekStart: ISODate;
+  goal: PlanRequest['goal'] & { pendingMilestones: { name: string; targetDate?: string }[] };
+  routine: { title: string; timesPerWeek: number; minutes: number; activityId?: string }[];
+  pace: { neededPerWeek: string; doneThisWeek: string } | null;
+  lastWeek: {
+    focus: string;
+    tasks: { title: string; done: boolean }[];
+    logged: { date: string; activity: string; minutes: number }[];
+  };
+  activities: { id: string; path: string }[];
+}
+
+export interface WeekResponse {
+  feedback: string;
+  focus: string;
+  tasks: { title: string; minutes: number; day: string; activity_id: string }[];
+}

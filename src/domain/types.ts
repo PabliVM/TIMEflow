@@ -78,6 +78,9 @@ export interface Goal extends Base {
   /** Punto de partida descrito por el usuario. */
   baseline?: string;
   plan?: GoalPlan;
+  week?: WeekPlan;
+  /** Semana anterior (para darle contexto a la siguiente). */
+  lastWeek?: WeekPlan;
 }
 
 /** Hito de un objetivo; conseguido cuando tiene fecha. */
@@ -99,6 +102,26 @@ export interface PlanItem {
   minutes: number;
   activityId?: ID;
   notes: string;
+}
+
+/** Tarea concreta de la semana. */
+export interface WeekTask {
+  id: ID;
+  title: string;
+  minutes: number;
+  /** Día sugerido: Mon…Sun o "Any". */
+  day: string;
+  activityId?: ID;
+  done: boolean;
+}
+
+/** Plan de una semana concreta (se sustituye al planificar la siguiente). */
+export interface WeekPlan {
+  weekStart: ISODate;
+  createdAt: ISODateTime;
+  feedback: string;
+  focus: string;
+  tasks: WeekTask[];
 }
 
 /** Plan para conseguir un objetivo (propuesto con IA y aceptado por el usuario). */

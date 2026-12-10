@@ -14,6 +14,7 @@ import { useToday } from '../hooks';
 import { Icon } from '../icons';
 import { Button, Card, Field, Textarea, cx } from '../primitives';
 import { useUI } from '../ui-context';
+import { WeekSection } from './WeekPlan';
 
 export function PacePill({ onTrack }: { onTrack: boolean }) {
   return (
@@ -163,6 +164,7 @@ export function GoalPlanCard({ goal, onClose }: { goal: Goal; onClose: () => voi
     <Card title="Plan" action={goal.plan && !draft ? <span className="text-xs text-muted">Updated {formatDate(goal.plan.createdAt.slice(0, 10), { day: 'numeric', month: 'short' })}</span> : undefined}>
       <div className="flex flex-col gap-4">
         <PaceSummary goal={goal} />
+        <WeekSection goal={goal} onLog={log} />
 
         {draft ? (
           <div className="flex flex-col gap-3 rounded-xl border border-accent/40 p-3">

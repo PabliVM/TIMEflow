@@ -1,9 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
-import { firebaseConfig } from '@/data/firebase-config';
 import type { PlanRequest, PlanResponse } from '@/domain/plan';
+import { guardPlanRequest, json } from '@/server/auth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -33,28 +32,9 @@ Return:
 
 Keep total weekly load sustainable for someone with a normal job. Write in English. Use metric units.`;
 
-const JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
-
-async function verifyUser(req: Request): Promise<string | null> {
-  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  const projectId = firebaseConfig?.projectId;
-  if (!token || !projectId) return null;
-  try {
-    const { payload } = await jwtVerify(token, JWKS, { issuer: `https://securetoken.google.com/${projectId}`, audience: projectId });
-    return typeof payload.email === 'string' ? payload.email.toLowerCase() : String(payload.sub ?? '');
-  } catch {
-    return null;
-  }
-}
-
-const json = (status: number, body: unknown) => Response.json(body, { status });
-
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) return json(503, { error: 'AI planning isn’t set up yet (missing ANTHROPIC_API_KEY on the server).' });
-  const user = await verifyUser(req);
-  if (!user) return json(401, { error: 'Sign in (Settings › Data › Sync) to use AI planning.' });
-  const allowed = process.env.PLAN_ALLOWED_EMAILS?.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (allowed?.length && !allowed.includes(user)) return json(403, { error: 'This account can’t use AI planning.' });
+  const denied = await guardPlanRequest(req);
+  if (denied) return denied;
 
   let body: PlanRequest;
   try {
