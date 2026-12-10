@@ -72,3 +72,13 @@ export const TEN_THOUSAND_HOURS = 10000 * 3600;
 
 export const GOAL_STATUS_LABEL = { pending: 'Pendiente', in_progress: 'En progreso', achieved: 'Conseguido' } as const;
 export const GOAL_TYPE_LABEL = { time: 'Tiempo', frequency: 'Frecuencia', result: 'Resultado' } as const;
+
+export function milestoneCount(goal: Goal) {
+  const list = goal.milestones ?? [];
+  return { done: list.filter((m) => m.achievedAt).length, total: list.length };
+}
+
+/** Hitos marcados en un registro concreto. */
+export function milestonesOfEntry(goals: Goal[], entryId: string) {
+  return goals.flatMap((g) => (g.milestones ?? []).filter((m) => m.entryId === entryId).map((m) => ({ goal: g, milestone: m })));
+}

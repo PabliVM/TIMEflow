@@ -147,3 +147,14 @@ test('migración v3 sobre datos en v2: añade Casita sin duplicar', async () => 
   assert.ok(out.activities.some((a) => a.categoryId === conducir.id && a.name === 'Al trabajo'));
   assert.equal(out.categories.filter((c) => c.name === 'App RM').length, 1);
 });
+
+test('hitos: recuento y hitos de un registro', async () => {
+  const { milestoneCount, milestonesOfEntry } = await import('./goals');
+  const g: Goal = {
+    id: 'g', name: 'MU', description: '', type: 'result', startDate: '2026-01-01', status: 'in_progress', archived: false, showTenThousand: false, createdAt: T, updatedAt: T,
+    milestones: [{ id: 'm1', name: 'Primera dominada', achievedAt: '2026-12-01', entryId: 'e1' }, { id: 'm2', name: 'Muscle-up asistido' }],
+  };
+  assert.deepEqual(milestoneCount(g), { done: 1, total: 2 });
+  assert.deepEqual(milestonesOfEntry([g], 'e1').map((x) => x.milestone.id), ['m1']);
+  assert.equal(milestonesOfEntry([g], 'otro').length, 0);
+});

@@ -7,7 +7,10 @@ import { uuid } from '@/domain/ids';
 import { localTimeZone, nowIso, timeOfDay, todayKey } from '@/domain/time';
 import type { EntryMethod, TimeEntry } from '@/domain/types';
 import { useStore, UserError } from '@/state/store';
-import { Button, Field, FormSection, Input, Select, Sheet, Textarea } from '../primitives';
+import { GoalForm } from '../goals/GoalForm';
+import { AddMilestone } from '../goals/Milestones';
+import { Icon } from '../icons';
+import { Button, Field, FormSection, Input, Select, Sheet, Textarea, cx } from '../primitives';
 import { useUI } from '../ui-context';
 import type { EntryFormRequest } from '../ui-context';
 import { HierarchyPicker } from './HierarchyPicker';
@@ -46,6 +49,37 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
 
   const range = start && end ? computeRange(date, start, end) : null;
   const goals = snapshot.goals.filter((g) => !g.archived || g.id === goalId);
+  const [goalFormOpen, setGoalFormOpen] = useState(false);
+  // Hitos marcados en esta sesión: ids existentes + nombres nuevos.
+  const [hitos, setHitos] = useState<Set<string>>(
+    () => new Set(existing ? snapshot.goals.flatMap((g) => (g.milestones ?? []).filter((m) => m.entryId === existing.id).map((m) => m.id)) : []),
+  );
+  const [newHitos, setNewHitos] = useState<string[]>([]);
+  const goal = goalId ? snapshot.goals.find((g) => g.id === goalId) : undefined;
+  const hitoOptions = (goal?.milestones ?? []).filter((m) => !m.achievedAt || m.entryId === id);
+  const toggleHito = (mid: string) =>
+    setHitos((s) => {
+      const n = new Set(s);
+      if (n.has(mid)) n.delete(mid);
+      else n.add(mid);
+      return n;
+    });
+
+  /** Guarda en los objetivos los hitos marcados en este registro. */
+  const saveHitos = async (entryDate: string) => {
+    for (const g of snapshot.goals) {
+      const list = g.milestones ?? [];
+      const isTarget = g.id === goalId;
+      const next = list.map((m) => {
+        if (isTarget && hitos.has(m.id)) return m.entryId === id ? m : { ...m, achievedAt: entryDate, entryId: id };
+        if (m.entryId === id) return { ...m, achievedAt: undefined, entryId: undefined };
+        return m;
+      });
+      if (isTarget) next.push(...newHitos.map((name) => ({ id: uuid(), name, achievedAt: entryDate, entryId: id })));
+      const changed = next.length !== list.length || next.some((m, i) => m !== list[i]);
+      if (changed) await store.setGoalMilestones(g.id, next);
+    }
+  };
   const timerActive = !!snapshot.timer;
 
   const path = sel.categoryId
@@ -116,7 +150,9 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
     setBusy(true);
     try {
       await store.saveEntry(entry, sel.subs);
-      ui.toast(existing ? 'Registro actualizado' : 'Registro guardado');
+      await saveHitos(date);
+      const marked = (goalId ? hitos.size : 0) + newHitos.length;
+      ui.toast(marked ? `Registro guardado · ${marked} hito${marked > 1 ? 's' : ''}` : existing ? 'Registro actualizado' : 'Registro guardado');
       close();
     } catch {
       setErrors(['No se pudo guardar. Inténtalo de nuevo.']);
@@ -218,16 +254,46 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
               </div>
             </div>
           </FormSection>
-        <FormSection step={3} title="Detalles" summary="opcional">
-          {goals.length > 0 && (
-            <Field label="Objetivo relacionado">
+        <FormSection step={3} title="Objetivo, hitos y notas" summary={goal ? goal.name : 'opcional'}>
+          <div className="flex items-end gap-2">
+            <Field label="Objetivo relacionado" className="flex-1">
               {(fid) => (
-                <Select id={fid} value={goalId} onChange={(e) => setGoalId(e.target.value)}>
+                <Select id={fid} value={goalId} onChange={(e) => { setGoalId(e.target.value); setHitos(new Set()); setNewHitos([]); }}>
                   <option value="">Ninguno</option>
                   {goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </Select>
               )}
             </Field>
+            <Button icon="plus" onClick={() => setGoalFormOpen(true)}>Nuevo objetivo</Button>
+          </div>
+          {goal && (
+            <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">Hitos conseguidos en esta sesión</span>
+              {hitoOptions.length > 0 || newHitos.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {hitoOptions.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={hitos.has(m.id)}
+                      onClick={() => toggleHito(m.id)}
+                      className={cx('inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm', hitos.has(m.id) ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface')}
+                    >
+                      <Icon name="target" size={16} /> {m.name}
+                    </button>
+                  ))}
+                  {newHitos.map((n) => (
+                    <button key={n} type="button" onClick={() => setNewHitos(newHitos.filter((x) => x !== n))} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-accent bg-accent px-3.5 text-sm text-accentfg" aria-label={`Quitar ${n}`}>
+                      <Icon name="target" size={16} /> {n} <Icon name="x" size={14} />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted">Este objetivo no tiene hitos pendientes.</p>
+              )}
+              <AddMilestone placeholder="Nuevo hito conseguido hoy" onAdd={(n) => !newHitos.includes(n) && setNewHitos([...newHitos, n])} />
+              <p className="text-xs text-muted">Se guardan al pulsar Guardar, con la fecha del registro.</p>
+            </div>
           )}
           <Field label="Notas">{(fid) => <Textarea id={fid} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />}</Field>
         </FormSection>
@@ -238,6 +304,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
           </ul>
         )}
       </div>
+      {goalFormOpen && <GoalForm onClose={() => setGoalFormOpen(false)} onSaved={(gid) => { setGoalId(gid); setHitos(new Set()); setNewHitos([]); }} />}
     </Sheet>
   );
 }

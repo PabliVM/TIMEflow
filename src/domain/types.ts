@@ -74,6 +74,16 @@ export interface Goal extends Base {
   completedAt?: ISODateTime;
   archived: boolean;
   showTenThousand: boolean;
+  milestones?: Milestone[];
+}
+
+/** Hito de un objetivo; conseguido cuando tiene fecha. */
+export interface Milestone {
+  id: ID;
+  name: string;
+  achievedAt?: ISODate;
+  /** Registro en el que se consiguió, si se marcó al registrar. */
+  entryId?: ID;
 }
 
 export interface GoalLink {

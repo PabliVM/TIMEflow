@@ -3,9 +3,10 @@
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDate, formatDayLong, formatDuration, formatPercent } from '@/domain/format';
-import { GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, TEN_THOUSAND_HOURS } from '@/domain/goals';
+import { GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, milestoneCount, TEN_THOUSAND_HOURS } from '@/domain/goals';
 import type { GoalProgress } from '@/domain/goals';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
+import { uuid } from '@/domain/ids';
 import { diffDays, nowIso } from '@/domain/time';
 import type { Goal, GoalStatus } from '@/domain/types';
 import { useStore } from '@/state/store';
@@ -13,6 +14,8 @@ import { useToday } from '../hooks';
 import { Button, Card, Empty, ProgressBar, Segmented, Sheet, cx } from '../primitives';
 import { useUI } from '../ui-context';
 import { GoalForm } from '../goals/GoalForm';
+import { AddMilestone, MilestoneList } from '../goals/Milestones';
+import { Icon } from '../icons';
 
 function progressText(g: Goal, p: GoalProgress) {
   if (g.type === 'time') return `${formatDuration(p.seconds)} / ${formatDuration(g.targetValue ?? 0)}`;
@@ -31,7 +34,7 @@ export function StatusPill({ status }: { status: GoalStatus }) {
 }
 
 function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void; onEdit: () => void }) {
-  const { snapshot, subsByEntry, lookup, saveGoal } = useStore();
+  const { snapshot, subsByEntry, lookup, saveGoal, setGoalMilestones } = useStore();
   const ui = useUI();
   const today = useToday();
   const links = snapshot.goalLinks.filter((l) => l.goalId === goal.id);
@@ -104,6 +107,22 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
           </Card>
         )}
 
+        <Card title="Hitos" action={milestoneCount(goal).total > 0 ? <span className="text-sm tabular-nums text-muted">{milestoneCount(goal).done} / {milestoneCount(goal).total}</span> : undefined}>
+          <div className="flex flex-col gap-3">
+            {(goal.milestones ?? []).length === 0 && <p className="text-sm text-muted">Añade pasos intermedios y márcalos al conseguirlos, aquí o al registrar una sesión.</p>}
+            <MilestoneList
+              value={goal.milestones ?? []}
+              onToggle={(m) =>
+                setGoalMilestones(
+                  goal.id,
+                  (goal.milestones ?? []).map((x) => (x.id === m.id ? (x.achievedAt ? { ...x, achievedAt: undefined, entryId: undefined } : { ...x, achievedAt: today }) : x)),
+                )
+              }
+            />
+            <AddMilestone onAdd={(name) => setGoalMilestones(goal.id, [...(goal.milestones ?? []), { id: uuid(), name }])} />
+          </div>
+        </Card>
+
         {goal.showTenThousand && (
           <Card title="Referencia de 10.000 horas">
             <div className="mb-1 flex justify-between text-sm">
@@ -170,6 +189,11 @@ export function GoalList({ includeArchived = false }: { includeArchived?: boolea
                   <StatusPill status={g.status} />
                 </div>
                 {g.type !== 'result' && <ProgressBar ratio={p.ratio ?? 0} />}
+                {milestoneCount(g).total > 0 && (
+                  <span className="flex items-center gap-1.5 text-xs text-muted">
+                    <Icon name="target" size={14} /> {milestoneCount(g).done} / {milestoneCount(g).total} hitos
+                  </span>
+                )}
                 <div className="flex justify-between text-sm">
                   <span className="tabular-nums text-muted">{progressText(g, p)}</span>
                   <span className="tabular-nums text-muted">{formatDuration(p.seconds)} · {p.count} ses.</span>

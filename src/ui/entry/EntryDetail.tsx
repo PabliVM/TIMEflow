@@ -2,8 +2,10 @@
 
 import { formatDayLong, formatDuration, formatTime } from '@/domain/format';
 import { categoryColor, entryLabel, entryPath } from '@/domain/hierarchy';
+import { milestonesOfEntry } from '@/domain/goals';
 import { METHOD_LABEL } from '@/domain/types';
 import { useStore } from '@/state/store';
+import { Icon } from '../icons';
 import { Button, Dot, Sheet } from '../primitives';
 import { useUI } from '../ui-context';
 
@@ -49,6 +51,7 @@ export function EntryDetail() {
   const use24 = snapshot.settings.use24h;
   const subs = subsByEntry.get(e.id) ?? [];
   const goal = e.goalId ? snapshot.goals.find((g) => g.id === e.goalId) : undefined;
+  const hitos = milestonesOfEntry(snapshot.goals, e.id);
   const close = () => openDetail('');
 
   return (
@@ -94,6 +97,19 @@ export function EntryDetail() {
         )}
         {e.sleepQuality && <Row label="Calidad">{e.sleepQuality} / 5</Row>}
         {goal && <Row label="Objetivo">{goal.name}</Row>}
+        {hitos.length > 0 && (
+          <Row label="Hitos">
+            <ul className="flex flex-col gap-1">
+              {hitos.map(({ goal: g, milestone: m }) => (
+                <li key={m.id} className="flex items-center gap-2">
+                  <Icon name="target" size={16} className="shrink-0 text-accent" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{m.name}</span>
+                  {g.id !== goal?.id && <span className="shrink-0 truncate text-xs text-muted">{g.name}</span>}
+                </li>
+              ))}
+            </ul>
+          </Row>
+        )}
         {e.notes && <Row label="Notas">{e.notes}</Row>}
       </dl>
     </Sheet>

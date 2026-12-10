@@ -9,8 +9,9 @@ import type { Goal, GoalStatus, GoalType } from '@/domain/types';
 import { useStore, UserError } from '@/state/store';
 import { Button, Field, Input, Segmented, Select, Sheet, Textarea, cx } from '../primitives';
 import { useUI } from '../ui-context';
+import { MilestoneEditor } from './Milestones';
 
-export function GoalForm({ goalId, onClose }: { goalId?: string; onClose: () => void }) {
+export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClose: () => void; onSaved?: (id: string) => void }) {
   const { snapshot, saveGoal } = useStore();
   const ui = useUI();
   const existing = goalId ? snapshot.goals.find((g) => g.id === goalId) : undefined;
@@ -35,8 +36,10 @@ export function GoalForm({ goalId, onClose }: { goalId?: string; onClose: () => 
       if (g.type !== 'result' && !(Number(g.targetValue) > 0)) throw new UserError('Indica un valor objetivo mayor que 0.');
       if (g.targetDate && g.targetDate < g.startDate) throw new UserError('La fecha objetivo es anterior al inicio.');
       const completedAt = g.status === 'achieved' ? (g.completedAt ?? nowIso()) : undefined;
-      await saveGoal({ ...g, completedAt, targetValue: g.type === 'result' ? undefined : g.targetValue }, links);
+      const milestones = (g.milestones ?? []).map((m) => ({ ...m, name: m.name.trim() })).filter((m) => m.name);
+      await saveGoal({ ...g, completedAt, milestones, targetValue: g.type === 'result' ? undefined : g.targetValue }, links);
       ui.toast('Objetivo guardado');
+      onSaved?.(g.id);
       onClose();
     } catch (e) {
       setError(e instanceof UserError ? e.message : 'No se pudo guardar.');
@@ -126,6 +129,7 @@ export function GoalForm({ goalId, onClose }: { goalId?: string; onClose: () => 
             ))}
           </div>
         </div>
+        <MilestoneEditor value={g.milestones ?? []} onChange={(milestones) => set({ milestones })} />
         <label className="flex min-h-11 items-center gap-3 text-sm">
           <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--accent))]" checked={g.showTenThousand} onChange={(e) => set({ showTenThousand: e.target.checked })} />
           Mostrar comparación con 10.000 horas

@@ -13,7 +13,7 @@ import { buildSeed } from '@/domain/seed';
 import { localTimeZone, nowIso } from '@/domain/time';
 import { createTimer, finalizeTimer, isPomodoroComplete, pauseTimer, resumeTimer } from '@/domain/timer';
 import type {
-  Activity, Category, EntryDraft, EntrySubactivity, Goal, GoalLink, Settings, Snapshot, Subactivity, TimeEntry, TimerMode,
+  Activity, Category, EntryDraft, EntrySubactivity, Goal, GoalLink, Milestone, Settings, Snapshot, Subactivity, TimeEntry, TimerMode,
 } from '@/domain/types';
 
 export type NodeKind = 'category' | 'activity' | 'subactivity';
@@ -33,6 +33,7 @@ interface StoreValue {
   updateNode(kind: NodeKind, id: string, patch: { name?: string; color?: string; archived?: boolean }): Promise<void>;
   moveNode(kind: NodeKind, id: string, dir: -1 | 1): Promise<void>;
   saveGoal(goal: Goal, links: Omit<GoalLink, 'id' | 'goalId'>[]): Promise<void>;
+  setGoalMilestones(goalId: string, milestones: Milestone[]): Promise<void>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
   startTimer(draft: EntryDraft, mode: TimerMode, plannedSeconds?: number): Promise<void>;
   pauseTimer(): Promise<void>;
@@ -233,6 +234,11 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
           ...old.map((l): Op => ({ type: 'delete', store: 'goalLinks', key: l.id })),
           ...links.map((l): Op => ({ type: 'put', store: 'goalLinks', value: { ...l, id: uuid(), goalId: goal.id } })),
         ]);
+      },
+      async setGoalMilestones(goalId: string, milestones: Milestone[]) {
+        const goal = current().goals.find((g) => g.id === goalId);
+        if (!goal) return;
+        await commit([{ type: 'put', store: 'goals', value: { ...goal, milestones, updatedAt: nowIso() } }]);
       },
       async updateSettings(patch: Partial<Settings>) {
         await commit([{ type: 'put', store: 'settings', value: { ...current().settings, ...patch, id: 'settings' } }]);
