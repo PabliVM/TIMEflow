@@ -28,6 +28,8 @@ interface UIValue {
   detailId: string | null;
   timerOpen: boolean;
   openEntryForm(r?: EntryFormRequest): void;
+  goalFormOpen: boolean;
+  setGoalFormOpen(v: boolean): void;
   openSleepForm(entryId?: string): void;
   openDetail(id: string): void;
   setTimerOpen(v: boolean): void;
@@ -46,6 +48,7 @@ export function useUI() {
 
 export function UIProvider({ children }: { children: ReactNode }) {
   const [entryForm, setEntryForm] = useState<EntryFormRequest | null>(null);
+  const [goalFormOpen, setGoalFormOpen] = useState(false);
   const [sleepForm, setSleepForm] = useState<{ entryId?: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [timerOpen, setTimerOpen] = useState(false);
@@ -81,6 +84,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
         setDetailId(null);
         setEntryForm(r);
       },
+      goalFormOpen,
+      setGoalFormOpen,
       openSleepForm: (entryId) => {
         setDetailId(null);
         setSleepForm({ entryId });
@@ -95,7 +100,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
       confirm,
       toast,
     }),
-    [entryForm, sleepForm, detailId, timerOpen, confirm, toast],
+    [entryForm, goalFormOpen, sleepForm, detailId, timerOpen, confirm, toast],
   );
 
   return (

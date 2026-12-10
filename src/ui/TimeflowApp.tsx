@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { StoreProvider, useStore } from '@/state/store';
 import { AnalysisView } from './analysis/AnalysisView';
 import { EntryDetail } from './entry/EntryDetail';
+import { GoalForm } from './goals/GoalForm';
 import { GoalsView } from './goals/GoalsView';
+import { NewMenu } from './NewMenu';
 import { EntryForm } from './entry/EntryForm';
 import { SleepForm } from './entry/SleepForm';
 import { Icon } from './icons';
@@ -90,13 +92,7 @@ function Shell() {
             </button>
           ))}
         </nav>
-        <button
-          type="button"
-          onClick={() => ui.openEntryForm({})}
-          className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accentfg"
-        >
-          <Icon name="plus" size={18} /> New entry
-        </button>
+        <NewMenu variant="sidebar" />
       </aside>
 
       <div className="min-w-0 flex-1">
@@ -132,16 +128,7 @@ function Shell() {
       {/* Móvil: FAB + navegación inferior */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 lg:hidden">
         <div className="pointer-events-auto flex flex-col gap-2 px-3 pb-2" style={{ paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))', paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))' }}>
-          {mod === 'registro' && (
-            <button
-              type="button"
-              aria-label="New entry"
-              onClick={() => ui.openEntryForm({})}
-              className="ml-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accentfg shadow-lg shadow-accent/30"
-            >
-              <Icon name="plus" size={26} />
-            </button>
-          )}
+          {(mod === 'registro' || mod === 'objetivos') && <NewMenu variant="fab" />}
         </div>
         <nav
           className="pointer-events-auto grid grid-cols-4 border-t border-line bg-surface/95 backdrop-blur"
@@ -162,6 +149,7 @@ function Shell() {
         </nav>
       </div>
 
+      {ui.goalFormOpen && <GoalForm onClose={() => ui.setGoalFormOpen(false)} />}
       <EntryForm />
       <SleepForm />
       <EntryDetail />

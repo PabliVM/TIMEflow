@@ -10,6 +10,7 @@ import { useToday } from '../hooks';
 import { Icon } from '../icons';
 import { Button, Card, Empty, Segmented } from '../primitives';
 import { GoalForm } from './GoalForm';
+import { QuoteCard } from './QuoteCard';
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -70,6 +71,7 @@ export function GoalsView() {
             className="md:max-w-md"
           />
           <GoalList filter={filter} showNew={false} />
+          <QuoteCard />
         </div>
 
         <Card title="Latest milestones">

@@ -184,3 +184,11 @@ test('ritmo: horas por semana necesarias y en ritmo', async () => {
   assert.equal(p.onTrack, true);
   assert.equal(goalPace({ ...g, type: 'result' }, [], es, new Map(), '2026-12-10', 1), null);
 });
+
+test('frase del día: estable en el día y cambia con offset', async () => {
+  const { quoteOfDay, QUOTES } = await import('./quotes');
+  assert.equal(quoteOfDay('2026-12-10'), quoteOfDay('2026-12-10'));
+  assert.notEqual(quoteOfDay('2026-12-10'), quoteOfDay('2026-12-10', 1));
+  assert.notEqual(quoteOfDay('2026-12-10'), quoteOfDay('2026-12-11'));
+  assert.ok(QUOTES.includes(quoteOfDay('2020-01-01')));
+});

@@ -167,7 +167,7 @@ export const Dot = ({ color, className }: { color: string; className?: string })
 );
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{children}</p>;
+  return <p className="rounded-xl border border-dashed border-line bg-surface/80 px-4 py-6 text-center text-sm text-muted">{children}</p>;
 }
 
 /** Bloque numerado de un formulario por pasos. */
