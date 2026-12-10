@@ -12,11 +12,14 @@
     "preview": "node scripts/build-preview.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
     "firebase": "^12.2.1",
+    "jose": "^6.3.1",
     "next": "^15.5.28",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "recharts": "^2.15.4"
+    "recharts": "^2.15.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",

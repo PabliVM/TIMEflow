@@ -21,3 +21,12 @@ Para sincronizar en el futuro, implementar `Repository` con un backend remoto.
 4. En la app: Configuración › Datos › Sincronización › Crear cuenta / Entrar.
 
 Sin configuración la app funciona solo en local.
+
+## AI plans (Claude)
+
+`/api/plan` (server) asks Claude for a plan to reach a goal from the user's starting point. Needs on Vercel:
+
+- `ANTHROPIC_API_KEY` (required)
+- `PLAN_ALLOWED_EMAILS` (optional, comma-separated): only these signed-in accounts can request plans.
+
+Only signed-in users (Firebase ID token, verified on the server) can call it.

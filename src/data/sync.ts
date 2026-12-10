@@ -87,6 +87,8 @@ export interface RemoteBackend {
   signIn(email: string, password: string): Promise<void>;
   signUp(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Token de sesión para llamadas a la API propia (null sin sesión). */
+  idToken(): Promise<string | null>;
   /** Filas del usuario posteriores al cursor, en orden de servidor. */
   fetch(uid: string, since?: string): Promise<RemoteRow[]>;
   upsert(uid: string, rows: { store: string; id: string; data: unknown; deleted: boolean }[]): Promise<void>;
@@ -201,6 +203,10 @@ export class SyncedRepository implements Repository {
 
   signUp(email: string, password: string) {
     return this.backend.signUp(email, password);
+  }
+
+  idToken() {
+    return this.backend.idToken();
   }
 
   async signOut() {

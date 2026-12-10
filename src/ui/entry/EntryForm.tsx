@@ -34,8 +34,8 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
   const [id] = useState(() => existing?.id ?? uuid());
   const [date, setDate] = useState(existing?.date ?? req.date ?? todayKey());
   const [sel, setSel] = useState<Selection>(() => ({
-    categoryId: existing?.categoryId,
-    activityId: existing?.activityId,
+    categoryId: existing?.categoryId ?? (req.activityId ? store.lookup.activity.get(req.activityId)?.categoryId : undefined),
+    activityId: existing?.activityId ?? (req.activityId && store.lookup.activity.has(req.activityId) ? req.activityId : undefined),
     subs: (existing ? (subsByEntry.get(existing.id) ?? []) : []).map((l) => ({ subactivityId: l.subactivityId, durationSeconds: l.durationSeconds })),
   }));
   const initMin = existing ? Math.round(existing.durationSeconds / 60) : 0;

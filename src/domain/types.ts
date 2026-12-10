@@ -75,6 +75,9 @@ export interface Goal extends Base {
   archived: boolean;
   showTenThousand: boolean;
   milestones?: Milestone[];
+  /** Punto de partida descrito por el usuario. */
+  baseline?: string;
+  plan?: GoalPlan;
 }
 
 /** Hito de un objetivo; conseguido cuando tiene fecha. */
@@ -84,6 +87,26 @@ export interface Milestone {
   achievedAt?: ISODate;
   /** Registro en el que se consiguió, si se marcó al registrar. */
   entryId?: ID;
+  /** Fecha prevista (propuesta por el plan o fijada a mano). */
+  targetDate?: ISODate;
+}
+
+/** Actividad recurrente de un plan. */
+export interface PlanItem {
+  id: ID;
+  title: string;
+  timesPerWeek: number;
+  minutes: number;
+  activityId?: ID;
+  notes: string;
+}
+
+/** Plan para conseguir un objetivo (propuesto con IA y aceptado por el usuario). */
+export interface GoalPlan {
+  createdAt: ISODateTime;
+  summary: string;
+  routine: PlanItem[];
+  firstWeek: string[];
 }
 
 export interface GoalLink {

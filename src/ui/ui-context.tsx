@@ -11,6 +11,8 @@ export interface EntryFormRequest {
   method?: 'duration' | 'range' | 'timer' | 'pomodoro';
   /** Objetivo preseleccionado (desde la pantalla Objetivos). */
   goalId?: string;
+  /** Actividad preseleccionada (desde un plan). */
+  activityId?: string;
 }
 
 interface ConfirmOptions {

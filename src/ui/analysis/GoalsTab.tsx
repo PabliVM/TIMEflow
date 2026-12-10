@@ -14,6 +14,7 @@ import { useToday } from '../hooks';
 import { Button, Card, Empty, ProgressBar, Segmented, Sheet, cx } from '../primitives';
 import { useUI } from '../ui-context';
 import { GoalForm } from '../goals/GoalForm';
+import { GoalPlanCard } from '../goals/GoalPlan';
 import { AddMilestone, MilestoneList } from '../goals/Milestones';
 import { Icon } from '../icons';
 
@@ -112,6 +113,8 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
             </div>
           </Card>
         )}
+
+        <GoalPlanCard goal={goal} onClose={onClose} />
 
         <Card title="Milestones" action={milestoneCount(goal).total > 0 ? <span className="text-sm tabular-nums text-muted">{milestoneCount(goal).done} / {milestoneCount(goal).total}</span> : undefined}>
           <div className="flex flex-col gap-3">

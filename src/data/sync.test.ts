@@ -20,6 +20,7 @@ function fakeServer() {
     signIn: async () => undefined,
     signUp: async () => undefined,
     signOut: async () => undefined,
+    idToken: async () => null,
     async fetch(u, since) {
       return [...rows.values()]
         .filter((r) => r.uid === u && (!since || r.cursor > since))

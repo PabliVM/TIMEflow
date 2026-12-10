@@ -34,6 +34,7 @@ interface StoreValue {
   moveNode(kind: NodeKind, id: string, dir: -1 | 1): Promise<void>;
   saveGoal(goal: Goal, links: Omit<GoalLink, 'id' | 'goalId'>[]): Promise<void>;
   setGoalMilestones(goalId: string, milestones: Milestone[]): Promise<void>;
+  updateGoal(goalId: string, patch: Partial<Goal>): Promise<void>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
   startTimer(draft: EntryDraft, mode: TimerMode, plannedSeconds?: number): Promise<void>;
   pauseTimer(): Promise<void>;
@@ -234,6 +235,11 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
           ...old.map((l): Op => ({ type: 'delete', store: 'goalLinks', key: l.id })),
           ...links.map((l): Op => ({ type: 'put', store: 'goalLinks', value: { ...l, id: uuid(), goalId: goal.id } })),
         ]);
+      },
+      async updateGoal(goalId: string, patch: Partial<Goal>) {
+        const goal = current().goals.find((g) => g.id === goalId);
+        if (!goal) return;
+        await commit([{ type: 'put', store: 'goals', value: { ...goal, ...patch, id: goal.id, updatedAt: nowIso() } }]);
       },
       async setGoalMilestones(goalId: string, milestones: Milestone[]) {
         const goal = current().goals.find((g) => g.id === goalId);

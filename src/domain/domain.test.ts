@@ -167,3 +167,20 @@ test('migración v5: tema del sistema pasa a claro; oscuro elegido se respeta', 
   const dark = { ...s, settings: { ...s.settings, seedVersion: 4, theme: 'dark' as const } };
   assert.equal(applyOps(dark, migrationOps(dark)).settings.theme, 'dark');
 });
+
+test('ritmo: horas por semana necesarias y en ritmo', async () => {
+  const { goalPace } = await import('./plan');
+  const g: Goal = {
+    id: 'g', name: 'Inglés', description: '', type: 'time', targetValue: 10 * 3600, startDate: '2026-12-01', targetDate: '2026-12-27',
+    status: 'in_progress', archived: false, showTenThousand: false, createdAt: T, updatedAt: T, categoryId: 'c',
+  };
+  // 2 h hechas esta semana (lun 7 dic), 2 h antes.
+  const es = [entry({ id: 'a', date: '2026-12-03', durationSeconds: 7200 }), entry({ id: 'b', date: '2026-12-08', durationSeconds: 7200 })];
+  const p = goalPace(g, [], es, new Map(), '2026-12-10', 1)!;
+  assert.equal(p.remaining, 6 * 3600);
+  assert.equal(p.doneThisWeek, 7200);
+  assert.ok(Math.abs(p.weeksLeft - 18 / 7) < 1e-9);
+  assert.ok(Math.abs(p.perWeekNeeded - (6 * 3600) / (18 / 7)) < 1e-6);
+  assert.equal(p.onTrack, true);
+  assert.equal(goalPace({ ...g, type: 'result' }, [], es, new Map(), '2026-12-10', 1), null);
+});

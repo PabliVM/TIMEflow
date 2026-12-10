@@ -84,7 +84,7 @@ export function MilestoneList({ value, onToggle }: { value: Milestone[]; onToggl
             <Icon name="target" size={16} />
           </button>
           <span className={cx('min-w-0 flex-1 truncate', m.achievedAt && 'font-medium')}>{m.name}</span>
-          <span className="shrink-0 text-xs text-muted">{m.achievedAt ? formatDate(m.achievedAt, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Pending'}</span>
+          <span className="shrink-0 text-xs text-muted">{m.achievedAt ? formatDate(m.achievedAt, { day: 'numeric', month: 'short', year: 'numeric' }) : m.targetDate ? `Due ${formatDate(m.targetDate, { day: 'numeric', month: 'short' })}` : 'Pending'}</span>
         </li>
       ))}
     </ul>

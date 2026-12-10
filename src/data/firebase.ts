@@ -68,6 +68,9 @@ export function createFirebaseBackend(config: FirebaseOptions): RemoteBackend {
     async signOut() {
       await signOut(auth);
     },
+    async idToken() {
+      return auth.currentUser ? auth.currentUser.getIdToken() : null;
+    },
     async fetch(uid, since) {
       const out: RemoteRow[] = [];
       let last: QueryDocumentSnapshot | undefined;

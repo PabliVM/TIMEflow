@@ -11,6 +11,7 @@ import { Button, IconButton, Segmented } from '../primitives';
 import { useUI } from '../ui-context';
 import { MonthView } from './MonthView';
 import { CategorySummary, DayList, groupByDate } from './shared';
+import { TargetsStrip } from './TargetsStrip';
 import { WeekView } from './WeekView';
 
 export function RegisterView() {
@@ -69,6 +70,8 @@ export function RegisterView() {
           </Button>
         </div>
       </header>
+
+      <TargetsStrip />
 
       {showSleepHint && (
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pl-4 text-sm">

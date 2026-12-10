@@ -1,0 +1,83 @@
+'use client';
+
+import { formatDate, formatDuration, plural } from '@/domain/format';
+import { goalProgress, milestoneCount } from '@/domain/goals';
+import { categoryColor } from '@/domain/hierarchy';
+import { goalPace } from '@/domain/plan';
+import type { Goal } from '@/domain/types';
+import { useStore } from '@/state/store';
+import { PacePill } from '../goals/GoalPlan';
+import { useToday } from '../hooks';
+import { Icon } from '../icons';
+import { Button, ProgressBar } from '../primitives';
+import { useUI } from '../ui-context';
+
+const goTargets = () => {
+  location.hash = 'objetivos';
+};
+
+const byDeadline = (a: Goal, b: Goal) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999') || a.createdAt.localeCompare(b.createdAt);
+
+/** Seguimiento de objetivos en la pantalla principal. */
+export function TargetsStrip() {
+  const { snapshot, subsByEntry, lookup } = useStore();
+  const ui = useUI();
+  const today = useToday();
+  const goals = snapshot.goals.filter((g) => !g.archived && g.status !== 'achieved').sort(byDeadline);
+
+  if (!goals.length)
+    return (
+      <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pl-4 text-sm">
+        <Icon name="target" size={18} className="shrink-0 text-accent" />
+        <span className="min-w-0 flex-1">Set a target and get a plan to reach it.</span>
+        <Button onClick={goTargets}>Set a goal</Button>
+      </div>
+    );
+
+  return (
+    <section className="rounded-2xl border border-line bg-surface p-3">
+      <header className="flex items-center gap-2 px-1 pb-2">
+        <Icon name="target" size={18} className="text-accent" />
+        <h2 className="flex-1 font-display text-base font-semibold">Targets</h2>
+        <button type="button" onClick={goTargets} className="min-h-9 rounded-lg px-2 text-sm font-semibold text-accent">
+          All targets
+        </button>
+      </header>
+      <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        {goals.slice(0, 3).map((g) => {
+          const links = snapshot.goalLinks.filter((l) => l.goalId === g.id);
+          const p = goalProgress(g, links, snapshot.entries, subsByEntry);
+          const pace = goalPace(g, links, snapshot.entries, subsByEntry, today, snapshot.settings.weekStartsOn);
+          const m = milestoneCount(g);
+          const next = (g.milestones ?? []).filter((x) => !x.achievedAt).sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999'))[0];
+          const ratio = g.type === 'result' ? (m.total ? m.done / m.total : 0) : (p.ratio ?? 0);
+          const fmt = (v: number) => (pace?.unit === 'seconds' ? formatDuration(v) : String(Math.ceil(v)));
+          return (
+            <li key={g.id} className="flex flex-col gap-2 rounded-xl border border-line p-3">
+              <div className="flex items-center gap-2">
+                {g.categoryId && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: categoryColor(lookup, g.categoryId) }} />}
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
+                {pace && <PacePill onTrack={pace.onTrack} />}
+              </div>
+              <ProgressBar ratio={ratio} />
+              <p className="truncate text-xs text-muted">
+                {pace
+                  ? `This week ${fmt(pace.doneThisWeek)} of ${fmt(pace.perWeekNeeded)}${pace.unit === 'sessions' ? ' sessions' : ''}`
+                  : next
+                    ? `Next: ${next.name}${next.targetDate ? ` · ${formatDate(next.targetDate, { day: 'numeric', month: 'short' })}` : ''}`
+                    : m.total
+                      ? `${m.done} / ${plural(m.total, 'milestone')}`
+                      : `${formatDuration(p.seconds)} · ${plural(p.count, 'session')}`}
+              </p>
+              <div className="flex gap-2">
+                <Button icon="plus" className="min-h-9 flex-1 px-3" onClick={() => ui.openEntryForm({ goalId: g.id, activityId: g.plan?.routine[0]?.activityId })}>
+                  Log
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
