@@ -141,9 +141,23 @@ export interface TimerState {
 
 export type CalendarView = 'day' | 'week' | 'month';
 
+export type Background = 'forest' | 'ocean' | 'galaxy' | 'stars' | 'plain';
+
+/** Fondos y si su parte superior es oscura (para el texto que va encima). */
+export const BACKGROUNDS: { id: Background; label: string; dark: boolean }[] = [
+  { id: 'forest', label: 'Forest', dark: false },
+  { id: 'ocean', label: 'Ocean', dark: true },
+  { id: 'galaxy', label: 'Galaxy', dark: true },
+  { id: 'stars', label: 'Stars', dark: false },
+  { id: 'plain', label: 'Plain', dark: false },
+];
+
+export const resolveBackground = (bg: Settings['background']): Background =>
+  BACKGROUNDS.some((b) => b.id === bg) ? (bg as Background) : 'forest';
+
 export interface Settings {
   id: 'settings';
-  theme: 'system' | 'light' | 'dark';
+  theme: 'system' | 'light' | 'dark' | 'glass';
   defaultCalendarView: CalendarView;
   weekStartsOn: 0 | 1;
   /** Minutos. */
@@ -153,7 +167,7 @@ export interface Settings {
   sleepActivityId?: ID;
   sleepSubactivityId?: ID;
   /** Valores no reconocidos (p. ej. 'flowers' antiguo) se tratan como 'forest'. */
-  background?: 'forest' | 'stars' | 'plain' | 'flowers';
+  background?: Background | 'flowers';
   /** Versión de la estructura inicial aplicada (migraciones de categorías). */
   seedVersion?: number;
 }

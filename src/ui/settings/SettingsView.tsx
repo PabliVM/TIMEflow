@@ -5,6 +5,7 @@ import { toBackup, validateBackup, entriesToCsv } from '@/domain/backup';
 import type { BackupValidation } from '@/domain/backup';
 import { bySort, CATEGORY_COLORS } from '@/domain/hierarchy';
 import type { Activity, Category, Subactivity } from '@/domain/types';
+import { BACKGROUNDS, resolveBackground } from '@/domain/types';
 import { todayKey } from '@/domain/time';
 import { useStore, UserError } from '@/state/store';
 import type { NodeKind } from '@/state/store';
@@ -199,10 +200,28 @@ function PrefsTab() {
       <Card title="Appearance and sleep">
         <div className="flex flex-col gap-4">
           <Field label="Theme">
-            {() => <Segmented value={s.theme} onChange={(theme) => updateSettings({ theme })} options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />}
+            {() => <Segmented value={s.theme} onChange={(theme) => updateSettings({ theme })} options={[{ value: 'light', label: 'Light' }, { value: 'glass', label: 'Glass' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'Auto' }]} />}
           </Field>
           <Field label="Background">
-            {() => <Segmented value={s.background === 'stars' || s.background === 'plain' ? s.background : 'forest'} onChange={(background) => updateSettings({ background })} options={[{ value: 'forest', label: 'Forest' }, { value: 'stars', label: 'Stars' }, { value: 'plain', label: 'Plain' }]} />}
+            {() => (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {BACKGROUNDS.map((b) => {
+                  const active = resolveBackground(s.background) === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => updateSettings({ background: b.id })}
+                      className={cx('flex flex-col items-center gap-1 rounded-xl p-1 text-xs font-semibold', active ? 'ring-2 ring-accent' : 'ring-1 ring-line')}
+                    >
+                      <span className={cx('bg-thumb block aspect-[4/3] w-full rounded-lg', `bg-thumb-${b.id}`)} />
+                      {b.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </Field>
           <Field label="Sleep activity" hint="Used by default when logging sleep.">
             {(id) => (
@@ -297,7 +316,7 @@ export function SettingsView() {
   const [tab, setTab] = useState<Tab>('categories');
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Settings</h1>
+      <h1 className="on-bg font-display text-2xl font-semibold tracking-tight">Settings</h1>
       <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         <Segmented value={tab} onChange={setTab} className="min-w-[18rem] md:max-w-md"
           options={[{ value: 'categories', label: 'Categories' }, { value: 'prefs', label: 'Preferences' }, { value: 'data', label: 'Data' }]} />

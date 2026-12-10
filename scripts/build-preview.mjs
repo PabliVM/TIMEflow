@@ -23,8 +23,8 @@ const js = await build({
   },
 });
 execSync('npx tailwindcss -i src/app/globals.css -o preview/app.css --minify', { stdio: 'inherit' });
-const bosque = `data:image/jpeg;base64,${readFileSync('public/backgrounds/bosque.jpg').toString('base64')}`;
-const css = readFileSync('preview/app.css', 'utf8').replace(/\/backgrounds\/bosque\.jpg/g, bosque);
+// Las imágenes de fondo van incrustadas: la vista previa no tiene servidor.
+const css = readFileSync('preview/app.css', 'utf8').replace(/\/backgrounds\/([\w-]+\.jpg)/g, (_, f) => `data:image/jpeg;base64,${readFileSync(`public/backgrounds/${f}`).toString('base64')}`);
 const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
 writeFileSync(

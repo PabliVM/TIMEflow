@@ -159,7 +159,7 @@ export function AnalysisView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Insights</h1>
+      <h1 className="on-bg font-display text-2xl font-semibold tracking-tight">Insights</h1>
       <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         <Segmented
           value={tab}
@@ -186,7 +186,7 @@ export function AnalysisView() {
       {tab === 'stats' && <StatsTab data={data} />}
       {tab === 'db' && <DatabaseTab data={data} />}
       {snapshot.entries.length === 0 && (
-        <p className="flex items-center gap-2 text-sm text-muted">
+        <p className="on-bg flex items-center gap-2 text-sm text-muted">
           <Icon name="calendar" size={16} /> No entries yet. Start from My Time with the + button.
         </p>
       )}

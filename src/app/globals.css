@@ -23,7 +23,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
+  :root:not([data-theme='light']):not([data-theme='glass']) {
     --bg: 13 17 16;
     --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='none' stroke='rgba%28255%2C255%2C255%2C0.05%29' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M24.0 11.0L26.9 17.1L33.2 14.8L30.9 21.1L37.0 24.0L30.9 26.9L33.2 33.2L26.9 30.9L24.0 37.0L21.1 30.9L14.8 33.2L17.1 26.9L11.0 24.0L17.1 21.1L14.8 14.8L21.1 17.1Z M0.0 -13.0L2.9 -6.9L9.2 -9.2L6.9 -2.9L13.0 0.0L6.9 2.9L9.2 9.2L2.9 6.9L0.0 13.0L-2.9 6.9L-9.2 9.2L-6.9 2.9L-13.0 0.0L-6.9 -2.9L-9.2 -9.2L-2.9 -6.9Z M48.0 -13.0L50.9 -6.9L57.2 -9.2L54.9 -2.9L61.0 0.0L54.9 2.9L57.2 9.2L50.9 6.9L48.0 13.0L45.1 6.9L38.8 9.2L41.1 2.9L35.0 0.0L41.1 -2.9L38.8 -9.2L45.1 -6.9Z M0.0 35.0L2.9 41.1L9.2 38.8L6.9 45.1L13.0 48.0L6.9 50.9L9.2 57.2L2.9 54.9L0.0 61.0L-2.9 54.9L-9.2 57.2L-6.9 50.9L-13.0 48.0L-6.9 45.1L-9.2 38.8L-2.9 41.1Z M48.0 35.0L50.9 41.1L57.2 38.8L54.9 45.1L61.0 48.0L54.9 50.9L57.2 57.2L50.9 54.9L48.0 61.0L45.1 54.9L38.8 57.2L41.1 50.9L35.0 48.0L41.1 45.1L38.8 38.8L45.1 41.1Z'/%3E%3Cpath d='M24 -4L28 0L24 4L20 0Z M0 20L4 24L0 28L-4 24Z M48 20L52 24L48 28L44 24Z M24 44L28 48L24 52L20 48Z'/%3E%3C/g%3E%3C/svg%3E");
     --surface: 21 27 26;
@@ -87,10 +87,36 @@ body::after {
   background-image: none;
 }
 
-:root[data-bg='forest'] body::after {
-  background-image: linear-gradient(var(--scrim), var(--scrim)), url('/backgrounds/bosque.jpg');
+:root[data-bg='forest'] body::after,
+:root[data-bg='ocean'] body::after,
+:root[data-bg='galaxy'] body::after {
   background-size: cover;
   background-position: center bottom;
+}
+:root[data-bg='forest'] body::after { background-image: linear-gradient(var(--scrim), var(--scrim)), url('/backgrounds/bosque.jpg'); }
+:root[data-bg='ocean'] body::after { background-image: linear-gradient(var(--scrim), var(--scrim)), url('/backgrounds/oceano.jpg'); background-position: center top; }
+:root[data-bg='galaxy'] body::after { background-image: linear-gradient(var(--scrim), var(--scrim)), url('/backgrounds/galaxia.jpg'); background-position: center; }
+
+/* Miniaturas del selector de fondo. */
+.bg-thumb { background-color: rgb(var(--bg)); background-size: cover; background-position: center; }
+.bg-thumb-forest { background-image: url('/backgrounds/bosque-thumb.jpg'); }
+.bg-thumb-ocean { background-image: url('/backgrounds/oceano-thumb.jpg'); }
+.bg-thumb-galaxy { background-image: url('/backgrounds/galaxia-thumb.jpg'); }
+.bg-thumb-stars { background-image: var(--pattern); background-size: auto; }
+
+/* Glass: tarjetas semitransparentes que dejan ver el fondo (diálogos opacos para leer bien). */
+:root[data-theme='glass'] .bg-surface { --tw-bg-opacity: 0.68; -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
+:root[data-theme='glass'] .bg-surface2 { --tw-bg-opacity: 0.6; }
+:root[data-theme='glass'] [role='dialog'] .bg-surface,
+:root[data-theme='glass'] [role='dialog'] .bg-surface2 { --tw-bg-opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme='glass'] main .bg-surface.border-line { --tw-border-opacity: 0.5; }
+
+/* Texto directamente sobre un fondo oscuro con tema claro/glass. */
+:root[data-tone='dark']:not([data-theme='dark']) .on-bg,
+:root[data-tone='dark']:not([data-theme='dark']) .on-bg .text-fg,
+:root[data-tone='dark']:not([data-theme='dark']) .on-bg .text-muted {
+  color: #fff;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.55);
 }
 
 /* iOS: los campos de fecha/hora ignoran el ancho del contenedor si no se resetean. */

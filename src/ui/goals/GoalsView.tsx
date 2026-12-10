@@ -46,7 +46,7 @@ export function GoalsView() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-center gap-2">
-        <h1 className="flex-1 font-display text-2xl font-semibold tracking-tight">Targets</h1>
+        <h1 className="on-bg flex-1 font-display text-2xl font-semibold tracking-tight">Targets</h1>
         <Button icon="plus" variant="primary" onClick={() => setCreating(true)}>New goal</Button>
       </header>
 

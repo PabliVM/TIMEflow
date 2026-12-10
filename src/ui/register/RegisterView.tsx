@@ -45,7 +45,7 @@ export function RegisterView() {
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <h1 className="flex-1 font-display text-2xl font-semibold tracking-tight">My Time</h1>
+          <h1 className="on-bg flex-1 font-display text-2xl font-semibold tracking-tight">My Time</h1>
           <IconButton icon="moon" label="Log sleep" onClick={() => ui.openSleepForm()} variant="secondary" />
           <Button icon="plus" variant="primary" className="hidden md:inline-flex" onClick={() => ui.openEntryForm({ date: view === 'week' && !isCurrent ? weekStart : cursor })}>
             Add
@@ -62,9 +62,9 @@ export function RegisterView() {
           className="md:max-w-sm"
         />
         <div className="flex items-center gap-1">
-          <IconButton icon="left" label="Previous" onClick={() => step(-1)} />
-          <p className="min-w-0 flex-1 truncate text-center font-display text-base font-semibold first-letter:uppercase md:flex-none md:px-2 md:text-left">{title}</p>
-          <IconButton icon="right" label="Next" onClick={() => step(1)} />
+          <IconButton icon="left" label="Previous" onClick={() => step(-1)} className="on-bg" />
+          <p className="on-bg min-w-0 flex-1 truncate text-center font-display text-base font-semibold first-letter:uppercase md:flex-none md:px-2 md:text-left">{title}</p>
+          <IconButton icon="right" label="Next" onClick={() => step(1)} className="on-bg" />
           <Button onClick={() => setCursor(today)} disabled={isCurrent} className="ml-1 md:ml-2">
             Today
           </Button>

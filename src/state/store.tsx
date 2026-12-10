@@ -15,6 +15,7 @@ import { createTimer, finalizeTimer, isPomodoroComplete, pauseTimer, resumeTimer
 import type {
   Activity, Category, EntryDraft, EntrySubactivity, Goal, GoalLink, Milestone, Settings, Snapshot, Subactivity, TimeEntry, TimerMode,
 } from '@/domain/types';
+import { BACKGROUNDS, resolveBackground } from '@/domain/types';
 
 export type NodeKind = 'category' | 'activity' | 'subactivity';
 const NODE_STORE = { category: 'categories', activity: 'activities', subactivity: 'subactivities' } as const;
@@ -299,10 +300,11 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
     else root.setAttribute('data-theme', theme);
   }, [theme]);
 
-  const bg = snapshot?.settings.background;
-  const background = bg === 'stars' || bg === 'plain' ? bg : 'forest';
+  const background = resolveBackground(snapshot?.settings.background);
   useEffect(() => {
-    document.documentElement.setAttribute('data-bg', background);
+    const root = document.documentElement;
+    root.setAttribute('data-bg', background);
+    root.setAttribute('data-tone', BACKGROUNDS.find((b) => b.id === background)?.dark ? 'dark' : 'light');
   }, [background]);
 
   const derived = useMemo(
