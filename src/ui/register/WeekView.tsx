@@ -27,7 +27,7 @@ export function WeekView({ weekStart, byDate, today, onOpenDay }: { weekStart: I
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-4">
       <details className="group rounded-2xl border border-line bg-surface lg:hidden">
         <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold">
-          <span className="flex-1">Resumen semanal</span>
+          <span className="flex-1">Week overview</span>
           <span className="font-mono tabular-nums">{formatDuration(weekEntries.reduce((a, e) => a + e.durationSeconds, 0))}</span>
           <Icon name="down" size={18} className="transition-transform group-open:rotate-180" />
         </summary>
@@ -36,7 +36,7 @@ export function WeekView({ weekStart, byDate, today, onOpenDay }: { weekStart: I
         </div>
       </details>
       <aside className="hidden rounded-2xl border border-line bg-surface p-4 lg:sticky lg:top-4 lg:block">
-        <CategorySummary entries={weekEntries} title="Resumen semanal" />
+        <CategorySummary entries={weekEntries} title="Week overview" />
       </aside>
 
       <div ref={scroller} className="-mx-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:overflow-visible lg:px-0">
@@ -61,7 +61,7 @@ export function WeekView({ weekStart, byDate, today, onOpenDay }: { weekStart: I
                 ))}
                 <button
                   type="button"
-                  aria-label={`Registrar el ${d}`}
+                  aria-label={`Add entry on ${d}`}
                   onClick={() => openEntryForm({ date: d })}
                   className="flex h-11 items-center justify-center rounded-lg border border-dashed border-line text-muted hover:border-accent hover:text-accent"
                 >

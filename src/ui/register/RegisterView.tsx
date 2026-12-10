@@ -45,27 +45,27 @@ export function RegisterView() {
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <h1 className="flex-1 font-display text-2xl font-semibold tracking-tight">My Time</h1>
-          <IconButton icon="moon" label="Registrar sueño" onClick={() => ui.openSleepForm()} variant="secondary" />
+          <IconButton icon="moon" label="Log sleep" onClick={() => ui.openSleepForm()} variant="secondary" />
           <Button icon="plus" variant="primary" className="hidden md:inline-flex" onClick={() => ui.openEntryForm({ date: view === 'week' && !isCurrent ? weekStart : cursor })}>
-            Registrar
+            Add
           </Button>
         </div>
         <Segmented
           value={view}
           onChange={setView}
           options={[
-            { value: 'day', label: 'Día' },
-            { value: 'week', label: 'Semana' },
-            { value: 'month', label: 'Mes' },
+            { value: 'day', label: 'Day' },
+            { value: 'week', label: 'Week' },
+            { value: 'month', label: 'Month' },
           ]}
           className="md:max-w-sm"
         />
         <div className="flex items-center gap-1">
-          <IconButton icon="left" label="Anterior" onClick={() => step(-1)} />
+          <IconButton icon="left" label="Previous" onClick={() => step(-1)} />
           <p className="min-w-0 flex-1 truncate text-center font-display text-base font-semibold first-letter:uppercase md:flex-none md:px-2 md:text-left">{title}</p>
-          <IconButton icon="right" label="Siguiente" onClick={() => step(1)} />
+          <IconButton icon="right" label="Next" onClick={() => step(1)} />
           <Button onClick={() => setCursor(today)} disabled={isCurrent} className="ml-1 md:ml-2">
-            Hoy
+            Today
           </Button>
         </div>
       </header>
@@ -73,11 +73,11 @@ export function RegisterView() {
       {showSleepHint && (
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pl-4 text-sm">
           <Icon name="moon" size={18} className="shrink-0 text-accent" />
-          <span className="min-w-0 flex-1">Falta el sueño de anoche.</span>
-          <Button variant="primary" onClick={() => ui.openSleepForm()}>Registrar</Button>
+          <span className="min-w-0 flex-1">Last night’s sleep isn’t logged.</span>
+          <Button variant="primary" onClick={() => ui.openSleepForm()}>Log</Button>
           <IconButton
             icon="x"
-            label="Ocultar sugerencia"
+            label="Dismiss"
             onClick={() => {
               writeLocal('timeflow.sleepHint', today);
               setSleepDismissed(true);
@@ -102,7 +102,7 @@ export function RegisterView() {
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
           <DayList entries={byDate.get(cursor) ?? []} />
           <div className="rounded-2xl border border-line bg-surface p-4">
-            <CategorySummary entries={byDate.get(cursor) ?? []} title="Resumen del día" />
+            <CategorySummary entries={byDate.get(cursor) ?? []} title="Day overview" />
           </div>
         </div>
       )}

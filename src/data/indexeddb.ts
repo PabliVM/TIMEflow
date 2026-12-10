@@ -16,7 +16,7 @@ const done = (tx: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new Error('Transacción cancelada'));
+    tx.onabort = () => reject(tx.error ?? new Error('Transaction aborted'));
   });
 
 function open(factory: IDBFactory): Promise<IDBDatabase> {
@@ -34,7 +34,7 @@ function open(factory: IDBFactory): Promise<IDBDatabase> {
     };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
-    r.onblocked = () => reject(new Error('Base de datos bloqueada por otra pestaña'));
+    r.onblocked = () => reject(new Error('Database blocked by another tab'));
   });
 }
 

@@ -16,16 +16,16 @@ const decode = (c: string) => {
 };
 
 const MESSAGES: Record<string, string> = {
-  'auth/invalid-credential': 'Email o contraseña incorrectos.',
-  'auth/wrong-password': 'Email o contraseña incorrectos.',
-  'auth/user-not-found': 'Email o contraseña incorrectos.',
-  'auth/invalid-email': 'El email no es válido.',
-  'auth/email-already-in-use': 'Ya existe una cuenta con ese email. Pulsa Entrar.',
-  'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
-  'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.',
-  'auth/network-request-failed': 'Sin conexión.',
-  'auth/operation-not-allowed': 'Activa "Correo electrónico/contraseña" en Firebase › Authentication.',
-  'permission-denied': 'Firestore ha denegado el acceso: revisa las reglas (firestore.rules).',
+  'auth/invalid-credential': 'Wrong email or password.',
+  'auth/wrong-password': 'Wrong email or password.',
+  'auth/user-not-found': 'Wrong email or password.',
+  'auth/invalid-email': 'Invalid email.',
+  'auth/email-already-in-use': 'An account with this email already exists. Tap Sign in.',
+  'auth/weak-password': 'Password must be at least 6 characters.',
+  'auth/too-many-requests': 'Too many attempts. Wait a few minutes.',
+  'auth/network-request-failed': 'No connection.',
+  'auth/operation-not-allowed': 'Enable "Email/Password" in Firebase › Authentication.',
+  'permission-denied': 'Firestore denied access: check the rules (firestore.rules).',
 };
 
 function friendly(e: unknown): Error {

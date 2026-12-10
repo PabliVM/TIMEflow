@@ -16,13 +16,13 @@ export interface Filter {
 export type PeriodPreset = 'week' | 'month' | 'last7' | 'last30' | 'year' | 'all' | 'custom';
 
 export const PERIOD_LABEL: Record<PeriodPreset, string> = {
-  week: 'Esta semana',
-  month: 'Este mes',
-  last7: 'Últimos 7 días',
-  last30: 'Últimos 30 días',
-  year: 'Este año',
-  all: 'Todo',
-  custom: 'Personalizado',
+  week: 'This week',
+  month: 'This month',
+  last7: 'Last 7 days',
+  last30: 'Last 30 days',
+  year: 'This year',
+  all: 'All time',
+  custom: 'Custom',
 };
 
 export function periodRange(p: PeriodPreset, today: ISODate, weekStartsOn: 0 | 1, earliest?: ISODate): { start: ISODate; end: ISODate } {

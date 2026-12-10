@@ -46,7 +46,7 @@ function SleepFormInner({ entryId }: { entryId?: string }) {
   const save = async () => {
     if (busy) return;
     const errs: string[] = [];
-    if (!range) errs.push('La hora de levantarse debe ser posterior a la de acostarse (máximo 24 h).');
+    if (!range) errs.push('Wake-up time must be after bedtime (24 h max).');
     errs.push(...validateEntry({ categoryId: sel.categoryId, durationSeconds: range?.seconds ?? 1, subactivities: [] }));
     if (errs.length || !range) return setErrors(errs);
     const t = nowIso();
@@ -68,10 +68,10 @@ function SleepFormInner({ entryId }: { entryId?: string }) {
     setBusy(true);
     try {
       await store.saveEntry(entry, sel.subs.map((s) => ({ subactivityId: s.subactivityId })));
-      ui.toast('Sueño registrado');
+      ui.toast('Sleep logged');
       close();
     } catch {
-      setErrors(['No se pudo guardar.']);
+      setErrors(['Couldn’t save.']);
     } finally {
       setBusy(false);
     }
@@ -81,31 +81,31 @@ function SleepFormInner({ entryId }: { entryId?: string }) {
     <Sheet
       open
       onClose={close}
-      title={existing ? 'Editar sueño' : 'Registrar sueño'}
+      title={existing ? 'Edit sleep' : 'Log sleep'}
       footer={
         <>
-          <Button className="flex-1" onClick={close}>Cancelar</Button>
-          <Button className="flex-[2]" variant="primary" onClick={save} disabled={busy}>Guardar</Button>
+          <Button className="flex-1" onClick={close}>Cancel</Button>
+          <Button className="flex-[2]" variant="primary" onClick={save} disabled={busy}>Save</Button>
         </>
       }
     >
       <div className="flex flex-col gap-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Me acosté">{(fid) => <Input id={fid} type="datetime-local" value={bed} onChange={(e) => setBed(e.target.value)} />}</Field>
-          <Field label="Me levanté">{(fid) => <Input id={fid} type="datetime-local" value={wake} onChange={(e) => setWake(e.target.value)} />}</Field>
+          <Field label="Went to bed">{(fid) => <Input id={fid} type="datetime-local" value={bed} onChange={(e) => setBed(e.target.value)} />}</Field>
+          <Field label="Woke up">{(fid) => <Input id={fid} type="datetime-local" value={wake} onChange={(e) => setWake(e.target.value)} />}</Field>
         </div>
         <div className="rounded-xl bg-surface2 p-3 text-sm">
           {range ? (
             <>
-              Duración <strong className="font-mono text-base">{formatDuration(range.seconds)}</strong>
-              <span className="block text-muted">Se asigna al {formatDayLong(range.date)} (día de despertar).</span>
+              Duration <strong className="font-mono text-base">{formatDuration(range.seconds)}</strong>
+              <span className="block text-muted">Counts for {formatDayLong(range.date)} (the day you woke up).</span>
             </>
           ) : (
-            <span className="text-danger">Revisa las horas.</span>
+            <span className="text-danger">Check the times.</span>
           )}
         </div>
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Calidad · opcional</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Quality · optional</span>
           <div className="flex gap-2">
             {[1, 2, 3, 4, 5].map((q) => (
               <button
@@ -121,12 +121,12 @@ function SleepFormInner({ entryId }: { entryId?: string }) {
           </div>
         </div>
         <details className="rounded-xl border border-line p-3">
-          <summary className="cursor-pointer text-sm font-medium">Categoría del sueño</summary>
+          <summary className="cursor-pointer text-sm font-medium">Sleep category</summary>
           <div className="mt-3">
             <HierarchyPicker value={sel} onChange={setSel} showSubDurations={false} />
           </div>
         </details>
-        <Field label="Notas · opcional">{(fid) => <Textarea id={fid} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />}</Field>
+        <Field label="Notes · optional">{(fid) => <Textarea id={fid} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />}</Field>
         {errors.length > 0 && (
           <ul className="rounded-xl bg-danger/10 p-3 text-sm text-danger" role="alert">
             {errors.map((e) => <li key={e}>{e}</li>)}

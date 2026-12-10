@@ -13,7 +13,7 @@ function useTimerLabel(t: TimerState) {
   const { lookup } = useStore();
   const d = t.draft;
   const sub = d.subactivities.length === 1 ? lookup.subactivity.get(d.subactivities[0].subactivityId)?.name : undefined;
-  return sub ?? (d.activityId && lookup.activity.get(d.activityId)?.name) ?? lookup.category.get(d.categoryId)?.name ?? 'Actividad';
+  return sub ?? (d.activityId && lookup.activity.get(d.activityId)?.name) ?? lookup.category.get(d.categoryId)?.name ?? 'Activity';
 }
 
 function useTimerControls() {
@@ -26,11 +26,11 @@ function useTimerControls() {
       const e = await store.finishTimer();
       if (e) {
         ui.setTimerOpen(false);
-        ui.toast('Registro guardado');
+        ui.toast('Entry saved');
       }
     },
     discard: async () => {
-      const ok = await ui.confirm({ title: 'Descartar temporizador', message: 'No se guardará ningún registro de esta sesión.', confirmLabel: 'Descartar', danger: true });
+      const ok = await ui.confirm({ title: 'Discard timer', message: 'No entry will be saved for this session.', confirmLabel: 'Discard', danger: true });
       if (ok) {
         await store.discardTimer();
         ui.setTimerOpen(false);
@@ -63,13 +63,13 @@ function TimerBarInner({ t, color }: { t: TimerState; color: string }) {
         <span className={cx('h-2.5 w-2.5 shrink-0 rounded-full', !paused && 'animate-pulse')} style={{ background: color }} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{label}</span>
-          <span className="block text-xs text-muted">{paused ? 'En pausa' : t.mode === 'pomodoro' ? 'Pomodoro' : 'En curso'}</span>
+          <span className="block text-xs text-muted">{paused ? 'Paused' : t.mode === 'pomodoro' ? 'Pomodoro' : 'Running'}</span>
         </span>
         <span className="font-mono text-lg font-semibold tabular-nums">{formatClock(remaining ?? elapsedSeconds(t, now))}</span>
       </button>
-      {paused ? <IconButton icon="play" label="Reanudar" onClick={c.resume} variant="secondary" /> : <IconButton icon="pause" label="Pausar" onClick={c.pause} variant="secondary" />}
-      <Button icon="stop" variant="primary" onClick={c.finish} aria-label="Finalizar" className="px-3">
-        Finalizar
+      {paused ? <IconButton icon="play" label="Resume" onClick={c.resume} variant="secondary" /> : <IconButton icon="pause" label="Pause" onClick={c.pause} variant="secondary" />}
+      <Button icon="stop" variant="primary" onClick={c.finish} aria-label="Finish" className="px-3">
+        Finish
       </Button>
     </div>
   );
@@ -92,22 +92,22 @@ function TimerSheetInner({ t, color, onClose }: { t: TimerState; color: string; 
   const paused = t.status === 'paused';
   const R = 88;
   const C = 2 * Math.PI * R;
-  const subtitle = t.draft.notes || (t.mode === 'pomodoro' ? `${Math.round((t.plannedDurationSeconds ?? 0) / 60)} min` : 'Inicio guardado al segundo');
+  const subtitle = t.draft.notes || (t.mode === 'pomodoro' ? `${Math.round((t.plannedDurationSeconds ?? 0) / 60)} min` : 'Start time saved to the second');
   const ratio = t.plannedDurationSeconds ? Math.min(1, elapsed / t.plannedDurationSeconds) : null;
   return (
     <Sheet
       open
       onClose={onClose}
-      title={t.mode === 'pomodoro' ? 'Pomodoro' : 'Temporizador'}
+      title={t.mode === 'pomodoro' ? 'Pomodoro' : 'Timer'}
       footer={
         <>
-          <Button variant="ghost" className="text-danger" onClick={c.discard}>Descartar</Button>
+          <Button variant="ghost" className="text-danger" onClick={c.discard}>Discard</Button>
           {paused ? (
-            <Button icon="play" className="flex-1" onClick={c.resume}>Reanudar</Button>
+            <Button icon="play" className="flex-1" onClick={c.resume}>Resume</Button>
           ) : (
-            <Button icon="pause" className="flex-1" onClick={c.pause}>Pausar</Button>
+            <Button icon="pause" className="flex-1" onClick={c.pause}>Pause</Button>
           )}
-          <Button icon="stop" variant="primary" className="flex-1" onClick={c.finish}>Finalizar ahora</Button>
+          <Button icon="stop" variant="primary" className="flex-1" onClick={c.finish}>Finish now</Button>
         </>
       }
     >
@@ -125,7 +125,7 @@ function TimerSheetInner({ t, color, onClose }: { t: TimerState; color: string; 
           </svg>
           <div className="text-center">
             <p className="font-mono text-4xl font-semibold tabular-nums">{formatClock(remaining ?? elapsed)}</p>
-            <p className="text-xs uppercase tracking-wide text-muted">{remaining !== null ? 'restante' : paused ? 'en pausa' : 'transcurrido'}</p>
+            <p className="text-xs uppercase tracking-wide text-muted">{remaining !== null ? 'remaining' : paused ? 'paused' : 'elapsed'}</p>
           </div>
         </div>
         <div className="text-center">
@@ -134,12 +134,12 @@ function TimerSheetInner({ t, color, onClose }: { t: TimerState; color: string; 
         </div>
         <dl className="grid w-full grid-cols-2 gap-2 text-center text-sm">
           <div className="rounded-xl bg-surface2 p-3">
-            <dt className="text-xs text-muted">Trabajado</dt>
+            <dt className="text-xs text-muted">Worked</dt>
             <dd className="font-mono font-semibold tabular-nums">{formatClock(elapsed)}</dd>
           </div>
           <div className="rounded-xl bg-surface2 p-3">
-            <dt className="text-xs text-muted">Inicio</dt>
-            <dd className="font-mono font-semibold tabular-nums">{new Date(t.startedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</dd>
+            <dt className="text-xs text-muted">Started</dt>
+            <dd className="font-mono font-semibold tabular-nums">{new Date(t.startedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</dd>
           </div>
         </dl>
       </div>

@@ -38,7 +38,7 @@ const Ctx = createContext<UIValue | null>(null);
 
 export function useUI() {
   const v = useContext(Ctx);
-  if (!v) throw new Error('UIProvider ausente');
+  if (!v) throw new Error('UIProvider missing');
   return v;
 }
 
@@ -106,10 +106,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
         footer={
           <>
             <Button className="flex-1" onClick={() => answer(false)}>
-              Cancelar
+              Cancel
             </Button>
             <Button className="flex-1" variant={confirmState?.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>
-              {confirmState?.confirmLabel ?? 'Confirmar'}
+              {confirmState?.confirmLabel ?? 'Confirm'}
             </Button>
           </>
         }

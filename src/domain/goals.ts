@@ -70,8 +70,8 @@ export function goalProgress(
 
 export const TEN_THOUSAND_HOURS = 10000 * 3600;
 
-export const GOAL_STATUS_LABEL = { pending: 'Pendiente', in_progress: 'En progreso', achieved: 'Conseguido' } as const;
-export const GOAL_TYPE_LABEL = { time: 'Tiempo', frequency: 'Frecuencia', result: 'Resultado' } as const;
+export const GOAL_STATUS_LABEL = { pending: 'Pending', in_progress: 'In progress', achieved: 'Achieved' } as const;
+export const GOAL_TYPE_LABEL = { time: 'Time', frequency: 'Frequency', result: 'Outcome' } as const;
 
 export function milestoneCount(goal: Goal) {
   const list = goal.milestones ?? [];

@@ -130,7 +130,7 @@ export function Sheet({
       >
         <div className="flex items-center gap-2 border-b border-line py-2 pl-5 pr-2">
           <h2 className="flex-1 truncate font-display text-lg font-semibold">{title}</h2>
-          <IconButton icon="x" label="Cerrar" onClick={onClose} />
+          <IconButton icon="x" label="Close" onClick={onClose} />
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
         {footer && <div className="flex gap-2 border-t border-line px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3">{footer}</div>}

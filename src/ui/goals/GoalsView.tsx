@@ -47,14 +47,14 @@ export function GoalsView() {
     <div className="flex flex-col gap-4">
       <header className="flex items-center gap-2">
         <h1 className="flex-1 font-display text-2xl font-semibold tracking-tight">Targets</h1>
-        <Button icon="plus" variant="primary" onClick={() => setCreating(true)}>Nuevo objetivo</Button>
+        <Button icon="plus" variant="primary" onClick={() => setCreating(true)}>New goal</Button>
       </header>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="En curso" value={String(stats.active)} />
-        <Stat label="Conseguidos" value={String(stats.achieved)} />
-        <Stat label="Hitos · 30 días" value={String(stats.recent)} sub="conseguidos" />
-        <Stat label="Hitos pendientes" value={String(stats.pending)} />
+        <Stat label="In progress" value={String(stats.active)} />
+        <Stat label="Achieved" value={String(stats.achieved)} />
+        <Stat label="Milestones · 30 days" value={String(stats.recent)} sub="achieved" />
+        <Stat label="Pending milestones" value={String(stats.pending)} />
       </div>
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
@@ -63,18 +63,18 @@ export function GoalsView() {
             value={filter}
             onChange={setFilter}
             options={[
-              { value: 'active', label: 'En curso' },
-              { value: 'achieved', label: 'Conseguidos' },
-              { value: 'archived', label: 'Archivados' },
+              { value: 'active', label: 'In progress' },
+              { value: 'achieved', label: 'Achieved' },
+              { value: 'archived', label: 'Archived' },
             ]}
             className="md:max-w-md"
           />
           <GoalList filter={filter} showNew={false} />
         </div>
 
-        <Card title="Últimos hitos">
+        <Card title="Latest milestones">
           {!stats.timeline.length ? (
-            <Empty>Marca hitos al registrar una sesión o desde el detalle de un objetivo.</Empty>
+            <Empty>Mark milestones when logging a session or from a goal’s details.</Empty>
           ) : (
             <ol className="flex flex-col">
               {stats.timeline.map(({ goal, m }) => (

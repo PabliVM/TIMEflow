@@ -12,7 +12,7 @@ export const getSync = () => sync;
 export async function createRepository(): Promise<Repository> {
   let local: Repository;
   try {
-    if (typeof indexedDB === 'undefined') throw new Error('sin IndexedDB');
+    if (typeof indexedDB === 'undefined') throw new Error('IndexedDB unavailable');
     const repo = new IndexedDBRepository();
     await repo.loadAll();
     navigator.storage?.persist?.().catch(() => undefined);

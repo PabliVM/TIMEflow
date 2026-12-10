@@ -1,7 +1,7 @@
 import { parseDateKey, pad } from './time';
 import type { ISODate } from './types';
 
-const LOCALE = 'es-ES';
+const LOCALE = 'en-GB';
 
 export function formatDuration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
@@ -33,7 +33,7 @@ export const formatWeekday = (key: ISODate) => formatDate(key, { weekday: 'short
 export const formatMonthYear = (key: ISODate) => formatDate(key, { month: 'long', year: 'numeric' });
 
 export function formatPercent(ratio: number, digits = 1): string {
-  return (ratio * 100).toLocaleString(LOCALE, { maximumFractionDigits: digits, minimumFractionDigits: 0 }) + ' %';
+  return (ratio * 100).toLocaleString(LOCALE, { maximumFractionDigits: digits, minimumFractionDigits: 0 }) + '%';
 }
 
 export const formatHours = (seconds: number) =>
@@ -64,3 +64,6 @@ export function parseClockInput(v: string): number | null {
 }
 
 export const toClockInput = (totalMin: number) => (totalMin ? `${Math.floor(totalMin / 60)}:${pad(totalMin % 60)}` : '');
+
+/** "1 entry", "3 entries". */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

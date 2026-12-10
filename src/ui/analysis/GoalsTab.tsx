@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatDate, formatDayLong, formatDuration, formatPercent } from '@/domain/format';
+import { formatDate, formatDayLong, formatDuration, formatPercent, plural } from '@/domain/format';
 import { GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, milestoneCount, TEN_THOUSAND_HOURS } from '@/domain/goals';
 import type { GoalProgress } from '@/domain/goals';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
@@ -19,9 +19,9 @@ import { Icon } from '../icons';
 
 function progressText(g: Goal, p: GoalProgress) {
   if (g.type === 'time') return `${formatDuration(p.seconds)} / ${formatDuration(g.targetValue ?? 0)}`;
-  if (g.type === 'frequency') return `${p.count} / ${g.targetValue ?? 0} sesiones`;
+  if (g.type === 'frequency') return `${p.count} / ${plural(g.targetValue ?? 0, 'session')}`;
   const h = milestoneCount(g);
-  return h.total ? `${h.done} / ${h.total} hitos` : GOAL_STATUS_LABEL[g.status];
+  return h.total ? `${h.done} / ${plural(h.total, 'milestone')}` : GOAL_STATUS_LABEL[g.status];
 }
 
 const STATUS_CLS: Record<GoalStatus, string> = {
@@ -57,14 +57,14 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
 
   const setStatus = async (status: GoalStatus) => {
     await saveGoal({ ...goal, status, completedAt: status === 'achieved' ? (goal.completedAt ?? nowIso()) : undefined }, links);
-    ui.toast('Estado actualizado');
+    ui.toast('Status updated');
   };
 
   return (
     <Sheet open wide onClose={onClose} title={goal.name} footer={
         <>
-          <Button icon="edit" className="flex-1" onClick={onEdit}>Editar</Button>
-          <Button icon="plus" variant="primary" className="flex-[2]" onClick={() => { onClose(); ui.openEntryForm({ goalId: goal.id }); }}>Registrar sesión</Button>
+          <Button icon="edit" className="flex-1" onClick={onEdit}>Edit</Button>
+          <Button icon="plus" variant="primary" className="flex-[2]" onClick={() => { onClose(); ui.openEntryForm({ goalId: goal.id }); }}>Log session</Button>
         </>
       }>
       <div className="flex flex-col gap-4">
@@ -72,7 +72,7 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
           <StatusPill status={goal.status} />
           <span>{GOAL_TYPE_LABEL[goal.type]}</span>
           {goal.categoryId && <span>· {lookup.category.get(goal.categoryId)?.name}</span>}
-          <span>· desde {formatDate(goal.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          <span>· since {formatDate(goal.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
         </div>
         {goal.description && <p className="text-sm">{goal.description}</p>}
 
@@ -89,23 +89,23 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
         )}
 
         <dl className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl bg-surface2 p-2"><dt className="text-xs text-muted">Tiempo conocido</dt><dd className="font-mono text-sm font-semibold">{formatDuration(p.seconds)}</dd></div>
-          <div className="rounded-xl bg-surface2 p-2"><dt className="text-xs text-muted">Sesiones</dt><dd className="font-mono text-sm font-semibold">{p.count}</dd></div>
+          <div className="rounded-xl bg-surface2 p-2"><dt className="text-xs text-muted">Known time</dt><dd className="font-mono text-sm font-semibold">{formatDuration(p.seconds)}</dd></div>
+          <div className="rounded-xl bg-surface2 p-2"><dt className="text-xs text-muted">Sessions</dt><dd className="font-mono text-sm font-semibold">{p.count}</dd></div>
           <div className="rounded-xl bg-surface2 p-2">
-            <dt className="text-xs text-muted">Fecha objetivo</dt>
-            <dd className="text-sm font-semibold">{goal.targetDate ? (daysLeft! >= 0 ? `${daysLeft} días` : 'vencida') : '—'}</dd>
+            <dt className="text-xs text-muted">Target date</dt>
+            <dd className="text-sm font-semibold">{goal.targetDate ? (daysLeft! >= 0 ? plural(daysLeft!, 'day') : 'overdue') : '—'}</dd>
           </div>
         </dl>
 
         {cumulative.length > 1 && (
-          <Card title="Evolución acumulada">
+          <Card title="Cumulative progress">
             <div className="h-44">
               <ResponsiveContainer>
                 <AreaChart data={cumulative} margin={{ top: 4, right: 4, left: -18, bottom: 0 }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} />
                   <YAxis tickLine={false} axisLine={false} width={44} unit={goal.type === 'time' ? ' h' : ''} />
-                  <Tooltip formatter={(v) => [goal.type === 'time' ? formatDuration(Number(v) * 3600) : `${v} sesiones`, 'Acumulado']} />
+                  <Tooltip formatter={(v) => [goal.type === 'time' ? formatDuration(Number(v) * 3600) : plural(Number(v), 'session'), 'Total']} />
                   <Area type="monotone" dataKey="v" stroke="rgb(var(--accent))" strokeWidth={2} fill="rgb(var(--accent) / 0.15)" isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
@@ -113,9 +113,9 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
           </Card>
         )}
 
-        <Card title="Hitos" action={milestoneCount(goal).total > 0 ? <span className="text-sm tabular-nums text-muted">{milestoneCount(goal).done} / {milestoneCount(goal).total}</span> : undefined}>
+        <Card title="Milestones" action={milestoneCount(goal).total > 0 ? <span className="text-sm tabular-nums text-muted">{milestoneCount(goal).done} / {milestoneCount(goal).total}</span> : undefined}>
           <div className="flex flex-col gap-3">
-            {(goal.milestones ?? []).length === 0 && <p className="text-sm text-muted">Añade pasos intermedios y márcalos al conseguirlos, aquí o al registrar una sesión.</p>}
+            {(goal.milestones ?? []).length === 0 && <p className="text-sm text-muted">Add intermediate steps and mark them as you achieve them, here or when logging a session.</p>}
             <MilestoneList
               value={goal.milestones ?? []}
               onToggle={(m) =>
@@ -130,20 +130,20 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
         </Card>
 
         {goal.showTenThousand && (
-          <Card title="Referencia de 10.000 horas">
+          <Card title="10,000-hour benchmark">
             <div className="mb-1 flex justify-between text-sm">
-              <span>{formatDuration(p.allTimeSeconds)} acumuladas</span>
+              <span>{formatDuration(p.allTimeSeconds)} in total</span>
               <span className="font-semibold tabular-nums">{formatPercent(p.allTimeSeconds / TEN_THOUSAND_HOURS, 2)}</span>
             </div>
             <ProgressBar ratio={p.allTimeSeconds / TEN_THOUSAND_HOURS} />
-            <p className="mt-2 text-xs text-muted">Comparativa independiente del objetivo personal. No garantiza nivel experto.</p>
+            <p className="mt-2 text-xs text-muted">A benchmark separate from your own target. It doesn’t guarantee expert level.</p>
           </Card>
         )}
 
         <div className="flex flex-col gap-2">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">Registros recientes</h4>
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">Recent entries</h4>
           {!recent.length ? (
-            <Empty>Sin registros vinculados.</Empty>
+            <Empty>No linked entries.</Empty>
           ) : (
             <ul className="flex flex-col gap-1 text-sm">
               {recent.map((e) => (
@@ -178,16 +178,16 @@ export function GoalList({ filter = 'active', showNew = true }: { filter?: GoalF
     <div className="flex flex-col gap-3">
       {showNew && (
         <div className="flex justify-end">
-          <Button icon="plus" variant="primary" onClick={() => setEdit(null)}>Nuevo objetivo</Button>
+          <Button icon="plus" variant="primary" onClick={() => setEdit(null)}>New goal</Button>
         </div>
       )}
       {!goals.length ? (
         <Empty>
           {filter === 'achieved'
-            ? 'Aún no has conseguido ningún objetivo.'
+            ? 'You haven’t achieved any goals yet.'
             : filter === 'archived'
-              ? 'No hay objetivos archivados.'
-              : 'Crea tu primer objetivo: tiempo (100 h de inglés), frecuencia (50 sesiones) o resultado (un muscle-up).'}
+              ? 'No archived goals.'
+              : 'Create your first goal: time (100 h of English), frequency (50 sessions) or outcome (a muscle-up).'}
         </Empty>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -201,8 +201,8 @@ export function GoalList({ filter = 'active', showNew = true }: { filter?: GoalF
                     <span className="flex items-center gap-1.5 text-xs text-muted">
                       {g.categoryId && <span className="h-2 w-2 rounded-full" style={{ background: categoryColor(lookup, g.categoryId) }} />}
                       {g.categoryId ? lookup.category.get(g.categoryId)?.name : GOAL_TYPE_LABEL[g.type]}
-                      {g.targetDate && ` · hasta ${formatDate(g.targetDate, { day: 'numeric', month: 'short' })}`}
-                      {g.archived && ' · archivado'}
+                      {g.targetDate && ` · until ${formatDate(g.targetDate, { day: 'numeric', month: 'short' })}`}
+                      {g.archived && ' · archived'}
                     </span>
                   </span>
                   <StatusPill status={g.status} />
@@ -214,12 +214,12 @@ export function GoalList({ filter = 'active', showNew = true }: { filter?: GoalF
                 )}
                 {g.type !== 'result' && milestoneCount(g).total > 0 && (
                   <span className="flex items-center gap-1.5 text-xs text-muted">
-                    <Icon name="target" size={14} /> {milestoneCount(g).done} / {milestoneCount(g).total} hitos
+                    <Icon name="target" size={14} /> {milestoneCount(g).done} / {plural(milestoneCount(g).total, 'milestone')}
                   </span>
                 )}
                 <div className="flex justify-between text-sm">
                   <span className="tabular-nums text-muted">{progressText(g, p)}</span>
-                  <span className="tabular-nums text-muted">{formatDuration(p.seconds)} · {p.count} ses.</span>
+                  <span className="tabular-nums text-muted">{formatDuration(p.seconds)} · {plural(p.count, 'session')}</span>
                 </div>
               </button>
             );

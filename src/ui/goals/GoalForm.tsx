@@ -33,20 +33,20 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
 
   const save = async () => {
     try {
-      if (g.type !== 'result' && !(Number(g.targetValue) > 0)) throw new UserError('Indica un valor objetivo mayor que 0.');
-      if (g.targetDate && g.targetDate < g.startDate) throw new UserError('La fecha objetivo es anterior al inicio.');
+      if (g.type !== 'result' && !(Number(g.targetValue) > 0)) throw new UserError('Enter a target greater than 0.');
+      if (g.targetDate && g.targetDate < g.startDate) throw new UserError('The target date is before the start date.');
       const completedAt = g.status === 'achieved' ? (g.completedAt ?? nowIso()) : undefined;
       const milestones = (g.milestones ?? []).map((m) => ({ ...m, name: m.name.trim() })).filter((m) => m.name);
       await saveGoal({ ...g, completedAt, milestones, targetValue: g.type === 'result' ? undefined : g.targetValue }, links);
-      ui.toast('Objetivo guardado');
+      ui.toast('Goal saved');
       onSaved?.(g.id);
       onClose();
     } catch (e) {
-      setError(e instanceof UserError ? e.message : 'No se pudo guardar.');
+      setError(e instanceof UserError ? e.message : 'Couldn’t save.');
     }
   };
 
-  const targetUnit = g.type === 'time' ? 'Horas objetivo' : 'Sesiones objetivo';
+  const targetUnit = g.type === 'time' ? 'Target hours' : 'Target sessions';
   const targetValue = g.targetValue == null ? '' : g.type === 'time' ? String(Math.round(g.targetValue / 3600)) : String(g.targetValue);
 
   return (
@@ -54,26 +54,26 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
       open
       wide
       onClose={onClose}
-      title={existing ? 'Editar objetivo' : 'Nuevo objetivo'}
+      title={existing ? 'Edit goal' : 'New goal'}
       footer={
         <>
           {existing && (
-            <Button variant="ghost" onClick={async () => { await saveGoal({ ...g, archived: !g.archived }, links); ui.toast(g.archived ? 'Objetivo reactivado' : 'Objetivo archivado'); onClose(); }}>
-              {g.archived ? 'Reactivar' : 'Archivar'}
+            <Button variant="ghost" onClick={async () => { await saveGoal({ ...g, archived: !g.archived }, links); ui.toast(g.archived ? 'Goal restored' : 'Goal archived'); onClose(); }}>
+              {g.archived ? 'Restore' : 'Archive'}
             </Button>
           )}
-          <Button className="flex-1" onClick={onClose}>Cancelar</Button>
-          <Button className="flex-1" variant="primary" onClick={save}>Guardar</Button>
+          <Button className="flex-1" onClick={onClose}>Cancel</Button>
+          <Button className="flex-1" variant="primary" onClick={save}>Save</Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Nombre">{(id) => <Input id={id} value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder="100 horas de inglés" />}</Field>
-        <Field label="Descripción · opcional">{(id) => <Textarea id={id} rows={2} value={g.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
+        <Field label="Name">{(id) => <Input id={id} value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder="100 hours of English" />}</Field>
+        <Field label="Description · optional">{(id) => <Textarea id={id} rows={2} value={g.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
         <Segmented<GoalType>
           value={g.type}
           onChange={(type) => set({ type, targetValue: type === 'time' ? 100 * 3600 : type === 'frequency' ? 50 : undefined })}
-          options={[{ value: 'time', label: 'Tiempo' }, { value: 'frequency', label: 'Frecuencia' }, { value: 'result', label: 'Resultado' }]}
+          options={[{ value: 'time', label: 'Time' }, { value: 'frequency', label: 'Frequency' }, { value: 'result', label: 'Outcome' }]}
         />
         {g.type !== 'result' && (
           <Field label={targetUnit}>
@@ -84,27 +84,27 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
           </Field>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Inicio">{(id) => <Input id={id} type="date" value={g.startDate} onChange={(e) => e.target.value && set({ startDate: e.target.value })} />}</Field>
-          <Field label="Fecha objetivo · opcional">{(id) => <Input id={id} type="date" value={g.targetDate ?? ''} onChange={(e) => set({ targetDate: e.target.value || undefined })} />}</Field>
+          <Field label="Start">{(id) => <Input id={id} type="date" value={g.startDate} onChange={(e) => e.target.value && set({ startDate: e.target.value })} />}</Field>
+          <Field label="Target date · optional">{(id) => <Input id={id} type="date" value={g.targetDate ?? ''} onChange={(e) => set({ targetDate: e.target.value || undefined })} />}</Field>
         </div>
-        <Field label="Estado">
+        <Field label="Status">
           {(id) => (
             <Select id={id} value={g.status} onChange={(e) => set({ status: e.target.value as GoalStatus })}>
               {(Object.keys(GOAL_STATUS_LABEL) as GoalStatus[]).map((s) => <option key={s} value={s}>{GOAL_STATUS_LABEL[s]}</option>)}
             </Select>
           )}
         </Field>
-        <Field label="Categoría · opcional" hint="Sin actividades vinculadas, cuenta todo el tiempo de la categoría.">
+        <Field label="Category · optional" hint="With no linked activities, all time in the category counts.">
           {(id) => (
             <Select id={id} value={g.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value || undefined })}>
-              <option value="">Ninguna</option>
+              <option value="">None</option>
               {snapshot.categories.filter((c) => !c.archived).sort(bySort).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           )}
         </Field>
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Actividades vinculadas</span>
-          <p className="text-xs text-muted">Actividad: cuenta la duración completa del registro. Subactividad: frecuencia y solo el tiempo individual conocido. Un registro nunca cuenta dos veces.</p>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Linked activities</span>
+          <p className="text-xs text-muted">Activity: counts the entry’s full duration. Subactivity: counts frequency and only its known individual time. An entry never counts twice.</p>
           <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-xl border border-line p-3">
             {cats.map((c) => (
               <div key={c.id} className="flex flex-col gap-1.5">
@@ -132,7 +132,7 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
         <MilestoneEditor value={g.milestones ?? []} onChange={(milestones) => set({ milestones })} />
         <label className="flex min-h-11 items-center gap-3 text-sm">
           <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--accent))]" checked={g.showTenThousand} onChange={(e) => set({ showTenThousand: e.target.checked })} />
-          Mostrar comparación con 10.000 horas
+          Show comparison with 10,000 hours
         </label>
         {error && <p className="rounded-xl bg-danger/10 p-3 text-sm text-danger" role="alert">{error}</p>}
       </div>

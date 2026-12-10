@@ -42,22 +42,22 @@ const CHECKS: Record<string, Check> = {
 export function validateBackup(raw: unknown): BackupValidation {
   const errors: string[] = [];
   if (!isObj(raw) || raw.app !== 'timeflow' || !isObj(raw.data)) {
-    return { ok: false, errors: ['El archivo no es una copia de TIMEFLOW.'] };
+    return { ok: false, errors: ['This file is not a TIMEFLOW backup.'] };
   }
   if (!isNum(raw.schemaVersion) || (raw.schemaVersion as number) > SCHEMA_VERSION) {
-    errors.push('Versión de copia no compatible.');
+    errors.push('Unsupported backup version.');
   }
   const data = raw.data;
   for (const [key, check] of Object.entries(CHECKS)) {
     const list = data[key];
     if (!Array.isArray(list)) {
-      errors.push(`Falta la colección "${key}".`);
+      errors.push(`Missing collection "${key}".`);
       continue;
     }
     const ids = new Set<string>();
     list.forEach((item, i) => {
-      if (!isObj(item) || !check(item)) errors.push(`${key}[${i}] tiene un formato inválido.`);
-      else if (ids.has(item.id as string)) errors.push(`${key}: id duplicado ${item.id}.`);
+      if (!isObj(item) || !check(item)) errors.push(`${key}[${i}] has an invalid format.`);
+      else if (ids.has(item.id as string)) errors.push(`${key}: duplicate id ${item.id}.`);
       else ids.add(item.id as string);
     });
   }
@@ -69,16 +69,16 @@ export function validateBackup(raw: unknown): BackupValidation {
   const sub = new Set(s.subactivities.map((a) => a.id));
   const ent = new Set(s.entries.map((e) => e.id));
   const goal = new Set(s.goals.map((g) => g.id));
-  s.activities.forEach((a) => !cat.has(a.categoryId) && errors.push(`Actividad "${a.name}" sin categoría.`));
-  s.subactivities.forEach((x) => !act.has(x.activityId) && errors.push(`Subactividad "${x.name}" sin actividad.`));
+  s.activities.forEach((a) => !cat.has(a.categoryId) && errors.push(`Activity "${a.name}" has no category.`));
+  s.subactivities.forEach((x) => !act.has(x.activityId) && errors.push(`Subactivity "${x.name}" has no activity.`));
   s.entries.forEach((e) => {
-    if (!cat.has(e.categoryId)) errors.push(`Registro ${e.date} con categoría inexistente.`);
-    if (e.activityId && !act.has(e.activityId)) errors.push(`Registro ${e.date} con actividad inexistente.`);
+    if (!cat.has(e.categoryId)) errors.push(`Entry ${e.date} has a missing category.`);
+    if (e.activityId && !act.has(e.activityId)) errors.push(`Entry ${e.date} has a missing activity.`);
   });
   s.entrySubactivities.forEach((l) => {
-    if (!ent.has(l.entryId) || !sub.has(l.subactivityId)) errors.push('Relación registro–subactividad rota.');
+    if (!ent.has(l.entryId) || !sub.has(l.subactivityId)) errors.push('Broken entry–subactivity link.');
   });
-  s.goalLinks.forEach((l) => !goal.has(l.goalId) && errors.push('Vínculo de objetivo roto.'));
+  s.goalLinks.forEach((l) => !goal.has(l.goalId) && errors.push('Broken goal link.'));
   if (errors.length) return { ok: false, errors: [...new Set(errors)].slice(0, 20) };
 
   const settings = { ...DEFAULT_SETTINGS, ...(isObj(data.settings) ? data.settings : {}), id: 'settings' as const };
@@ -110,7 +110,7 @@ export function entriesToCsv(s: Snapshot, entries: TimeEntry[]): string {
   const lk = buildLookup(s);
   const subsBy = groupSubsByEntry(s.entrySubactivities);
   const goals = new Map(s.goals.map((g) => [g.id, g.name]));
-  const header = ['Fecha', 'Categoría', 'Actividad', 'Subactividades', 'Inicio', 'Fin', 'Duración', 'Duración (s)', 'Método', 'Objetivo', 'Calidad sueño', 'Notas'];
+  const header = ['Date', 'Category', 'Activity', 'Subactivities', 'Start', 'End', 'Duration', 'Duration (s)', 'Method', 'Goal', 'Sleep quality', 'Notes'];
   const rows = [...entries]
     .sort((a, b) => a.date.localeCompare(b.date) || (a.startAt ?? '').localeCompare(b.startAt ?? ''))
     .map((e) => {

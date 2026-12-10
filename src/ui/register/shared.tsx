@@ -43,7 +43,7 @@ export function CategorySummary({ entries, title, compact }: { entries: TimeEntr
         </div>
       )}
       {rows.length === 0 ? (
-        <p className="text-sm text-muted">Sin registros.</p>
+        <p className="text-sm text-muted">No entries.</p>
       ) : (
         <ul className={cx('flex flex-col', compact ? 'gap-1' : 'gap-2')}>
           {rows.map(([id, s]) => (
@@ -64,7 +64,7 @@ export function DayList({ entries }: { entries: TimeEntry[] }) {
   const { lookup, subsByEntry, snapshot } = useStore();
   const { openDetail } = useUI();
   const use24 = snapshot.settings.use24h;
-  if (!entries.length) return <Empty>No hay registros este día.</Empty>;
+  if (!entries.length) return <Empty>No entries on this day.</Empty>;
   return (
     <ul className="flex flex-col gap-2">
       {sortDayEntries(entries).map((e) => {
@@ -79,7 +79,7 @@ export function DayList({ entries }: { entries: TimeEntry[] }) {
             >
               <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />
               <span className="w-[5.5rem] shrink-0 text-xs tabular-nums text-muted">
-                {e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : 'Sin horario'}
+                {e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : 'No time'}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{entryLabel(e, subs, lookup)}</span>

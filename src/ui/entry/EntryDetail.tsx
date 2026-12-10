@@ -21,13 +21,13 @@ export function useEntryActions() {
     },
     async duplicate(id: string) {
       await store.duplicateEntry(id);
-      ui.toast('Registro duplicado');
+      ui.toast('Entry duplicated');
     },
     async remove(id: string) {
-      const ok = await ui.confirm({ title: 'Eliminar registro', message: 'Se eliminará el registro y su tiempo. No se puede deshacer.', confirmLabel: 'Eliminar', danger: true });
+      const ok = await ui.confirm({ title: 'Delete entry', message: 'The entry and its time will be deleted. This can’t be undone.', confirmLabel: 'Delete', danger: true });
       if (!ok) return false;
       await store.deleteEntry(id);
-      ui.toast('Registro eliminado');
+      ui.toast('Entry deleted');
       return true;
     },
   };
@@ -62,10 +62,10 @@ export function EntryDetail() {
       footer={
         <>
           <Button icon="trash" variant="ghost" className="text-danger" onClick={async () => (await actions.remove(e.id)) && close()}>
-            <span className="sr-only sm:not-sr-only">Eliminar</span>
+            <span className="sr-only sm:not-sr-only">Delete</span>
           </Button>
-          <Button icon="copy" className="flex-1" onClick={() => actions.duplicate(e.id)}>Duplicar</Button>
-          <Button icon="edit" variant="primary" className="flex-1" onClick={() => actions.edit(e.id)}>Editar</Button>
+          <Button icon="copy" className="flex-1" onClick={() => actions.duplicate(e.id)}>Duplicate</Button>
+          <Button icon="edit" variant="primary" className="flex-1" onClick={() => actions.edit(e.id)}>Edit</Button>
         </>
       }
     >
@@ -75,30 +75,30 @@ export function EntryDetail() {
       </div>
       <p className="font-mono text-3xl font-semibold tabular-nums">{formatDuration(e.durationSeconds)}</p>
       <dl className="mt-4">
-        <Row label="Fecha">{formatDayLong(e.date)}</Row>
+        <Row label="Date">{formatDayLong(e.date)}</Row>
         {e.startAt && e.endAt && (
-          <Row label="Horario">
+          <Row label="Time">
             {formatTime(e.startAt, use24)} – {formatTime(e.endAt, use24)}
-            {!!e.pausedSeconds && <span className="text-muted"> · pausas {formatDuration(e.pausedSeconds)}</span>}
+            {!!e.pausedSeconds && <span className="text-muted"> · paused {formatDuration(e.pausedSeconds)}</span>}
           </Row>
         )}
-        <Row label="Método">{METHOD_LABEL[e.method]}</Row>
+        <Row label="Method">{METHOD_LABEL[e.method]}</Row>
         {subs.length > 0 && (
-          <Row label="Subactividades">
+          <Row label="Subactivities">
             <ul className="flex flex-col gap-1">
               {subs.map((s) => (
                 <li key={s.id} className="flex justify-between gap-2">
                   <span className="truncate">{lookup.subactivity.get(s.subactivityId)?.name}</span>
-                  <span className="shrink-0 tabular-nums text-muted">{s.durationSeconds != null ? formatDuration(s.durationSeconds) : subs.length === 1 ? 'todo' : 'realizada'}</span>
+                  <span className="shrink-0 tabular-nums text-muted">{s.durationSeconds != null ? formatDuration(s.durationSeconds) : subs.length === 1 ? 'all' : 'done'}</span>
                 </li>
               ))}
             </ul>
           </Row>
         )}
-        {e.sleepQuality && <Row label="Calidad">{e.sleepQuality} / 5</Row>}
-        {goal && <Row label="Objetivo">{goal.name}</Row>}
+        {e.sleepQuality && <Row label="Quality">{e.sleepQuality} / 5</Row>}
+        {goal && <Row label="Goal">{goal.name}</Row>}
         {hitos.length > 0 && (
-          <Row label="Hitos">
+          <Row label="Milestones">
             <ul className="flex flex-col gap-1">
               {hitos.map(({ goal: g, milestone: m }) => (
                 <li key={m.id} className="flex items-center gap-2">
@@ -110,7 +110,7 @@ export function EntryDetail() {
             </ul>
           </Row>
         )}
-        {e.notes && <Row label="Notas">{e.notes}</Row>}
+        {e.notes && <Row label="Notes">{e.notes}</Row>}
       </dl>
     </Sheet>
   );

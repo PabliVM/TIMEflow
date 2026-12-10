@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { formatDuration, formatPercent } from '@/domain/format';
+import { formatDuration, formatPercent, plural } from '@/domain/format';
 import { bySort, categoryColor } from '@/domain/hierarchy';
 import { applyFilter, PERIOD_LABEL, periodRange, sleepStats, sumBy, totalSeconds } from '@/domain/stats';
 import type { Filter, PeriodPreset, StatsContext, Weighted } from '@/domain/stats';
@@ -35,7 +35,7 @@ function Filters({ preset, setPreset, filter, setFilter, onReset }: {
   return (
     <div className="rounded-2xl border border-line bg-surface p-3">
       <div className="flex flex-wrap items-end gap-2">
-        <Field label="Periodo" className="min-w-[10rem] flex-1">
+        <Field label="Period" className="min-w-[10rem] flex-1">
           {(id) => (
             <Select id={id} value={preset} onChange={(e) => setPreset(e.target.value as PeriodPreset)}>
               {(Object.keys(PERIOD_LABEL) as PeriodPreset[]).map((p) => (
@@ -45,49 +45,49 @@ function Filters({ preset, setPreset, filter, setFilter, onReset }: {
           )}
         </Field>
         <Button icon="filter" onClick={() => setOpen(!open)} aria-expanded={open} className="lg:hidden">
-          Filtros{active ? ` (${active})` : ''}
+          Filters{active ? ` (${active})` : ''}
         </Button>
-        <Button variant="ghost" onClick={onReset} disabled={!active && preset === 'month'}>Restablecer</Button>
+        <Button variant="ghost" onClick={onReset} disabled={!active && preset === 'month'}>Reset</Button>
       </div>
       <div className={cx('mt-3 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid lg:grid-cols-7', open ? 'grid' : 'hidden')}>
-        <Field label="Desde">{(id) => <Input id={id} type="date" value={filter.start} max={filter.end} onChange={(e) => { if (e.target.value) { setPreset('custom'); setFilter({ ...filter, start: e.target.value }); } }} />}</Field>
-        <Field label="Hasta">{(id) => <Input id={id} type="date" value={filter.end} min={filter.start} onChange={(e) => { if (e.target.value) { setPreset('custom'); setFilter({ ...filter, end: e.target.value }); } }} />}</Field>
-        <Field label="Categoría">
+        <Field label="From">{(id) => <Input id={id} type="date" value={filter.start} max={filter.end} onChange={(e) => { if (e.target.value) { setPreset('custom'); setFilter({ ...filter, start: e.target.value }); } }} />}</Field>
+        <Field label="To">{(id) => <Input id={id} type="date" value={filter.end} min={filter.start} onChange={(e) => { if (e.target.value) { setPreset('custom'); setFilter({ ...filter, end: e.target.value }); } }} />}</Field>
+        <Field label="Category">
           {(id) => (
             <Select id={id} value={filter.categoryId ?? ''} onChange={(e) => setFilter({ ...filter, categoryId: e.target.value || undefined, activityId: undefined, subactivityId: undefined })}>
-              <option value="">Todas</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}{c.archived ? ' (archivada)' : ''}</option>)}
+              <option value="">All</option>
+              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}{c.archived ? ' (archived)' : ''}</option>)}
             </Select>
           )}
         </Field>
-        <Field label="Actividad">
+        <Field label="Activity">
           {(id) => (
             <Select id={id} value={filter.activityId ?? ''} onChange={(e) => setFilter({ ...filter, activityId: e.target.value || undefined, subactivityId: undefined })}>
-              <option value="">Todas</option>
+              <option value="">All</option>
               {acts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
           )}
         </Field>
-        <Field label="Subactividad">
+        <Field label="Subactivity">
           {(id) => (
             <Select id={id} value={filter.subactivityId ?? ''} disabled={!filter.activityId} onChange={(e) => setFilter({ ...filter, subactivityId: e.target.value || undefined })}>
-              <option value="">Todas</option>
+              <option value="">All</option>
               {subs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
           )}
         </Field>
-        <Field label="Objetivo">
+        <Field label="Goal">
           {(id) => (
             <Select id={id} value={filter.goalId ?? ''} onChange={(e) => setFilter({ ...filter, goalId: e.target.value || undefined })}>
-              <option value="">Todos</option>
+              <option value="">All</option>
               {snapshot.goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </Select>
           )}
         </Field>
-        <Field label="Método">
+        <Field label="Method">
           {(id) => (
             <Select id={id} value={filter.method ?? ''} onChange={(e) => setFilter({ ...filter, method: (e.target.value || undefined) as EntryMethod | undefined })}>
-              <option value="">Todos</option>
+              <option value="">All</option>
               {(Object.keys(METHOD_LABEL) as EntryMethod[]).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
             </Select>
           )}
@@ -118,17 +118,17 @@ function SummaryTab({ data }: { data: AnalysisData }) {
   const goalsActive = snapshot.goals.filter((g) => !g.archived && g.status !== 'achieved').length;
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <Kpi label="Tiempo registrado" value={formatDuration(total)} sub={`${data.rows.length} registros`} />
-      <Kpi label="Sueño medio" value={sleep.nights ? formatDuration(sleep.average) : '—'} sub={sleep.nights ? `${sleep.nights} noches registradas` : 'Sin registros de sueño'} />
-      <Kpi label="Sesiones" value={String(data.rows.length)} sub={`${new Set(data.rows.map((r) => r.entry.date)).size} días con registros`} />
-      <Kpi label="Objetivos activos" value={String(goalsActive)} />
+      <Kpi label="Time logged" value={formatDuration(total)} sub={plural(data.rows.length, 'entry', 'entries')} />
+      <Kpi label="Average sleep" value={sleep.nights ? formatDuration(sleep.average) : '—'} sub={sleep.nights ? `${plural(sleep.nights, 'night')} logged` : 'No sleep logged'} />
+      <Kpi label="Sessions" value={String(data.rows.length)} sub={`${plural(new Set(data.rows.map((r) => r.entry.date)).size, 'day')} with entries`} />
+      <Kpi label="Active goals" value={String(goalsActive)} />
       {byCat.map((c) => (
         <Kpi
           key={c.key}
           label={lookup.category.get(c.key)?.name ?? '—'}
           color={categoryColor(lookup, c.key)}
           value={formatDuration(c.seconds)}
-          sub={`${formatPercent(total ? c.seconds / total : 0)} del registrado · ${c.count} ses.`}
+          sub={`${formatPercent(total ? c.seconds / total : 0)} of logged · ${plural(c.count, 'session')}`}
         />
       ))}
     </div>
@@ -165,9 +165,9 @@ export function AnalysisView() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'summary', label: 'Resumen' },
-            { value: 'stats', label: 'Estadísticas' },
-            { value: 'db', label: 'Base de datos' },
+            { value: 'summary', label: 'Overview' },
+            { value: 'stats', label: 'Stats' },
+            { value: 'db', label: 'Entries' },
           ]}
           className="min-w-[20rem] md:max-w-md"
         />
@@ -187,7 +187,7 @@ export function AnalysisView() {
       {tab === 'db' && <DatabaseTab data={data} />}
       {snapshot.entries.length === 0 && (
         <p className="flex items-center gap-2 text-sm text-muted">
-          <Icon name="calendar" size={16} /> Aún no hay registros. Empieza desde My Time con el botón +.
+          <Icon name="calendar" size={16} /> No entries yet. Start from My Time with the + button.
         </p>
       )}
     </div>

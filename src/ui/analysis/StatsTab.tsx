@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import {
   Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { formatDate, formatDuration, formatPercent } from '@/domain/format';
+import { formatDate, formatDuration, formatPercent, plural } from '@/domain/format';
 import { goalProgress, TEN_THOUSAND_HOURS } from '@/domain/goals';
 import { bySort, categoryColor } from '@/domain/hierarchy';
 import {
@@ -34,15 +34,15 @@ function Distribution({ data }: { data: AnalysisData }) {
   const base = mode === 'registered' ? registered : available;
   const slices = rows.map((r) => ({ key: r.key, name: lookup.category.get(r.key)?.name ?? '—', value: r.seconds, color: categoryColor(lookup, r.key) }));
   if (mode === 'available' && available > registered)
-    slices.push({ key: 'unknown', name: 'Sin registrar (desconocido)', value: available - registered, color: 'rgb(var(--surface-2))' });
+    slices.push({ key: 'unknown', name: 'Not logged (unknown)', value: available - registered, color: 'rgb(var(--surface-2))' });
 
   return (
     <Card
-      title="Distribución del tiempo"
-      action={<Segmented size="sm" value={mode} onChange={setMode} options={[{ value: 'registered', label: '% registrado' }, { value: 'available', label: '% del total' }]} />}
+      title="Time distribution"
+      action={<Segmented size="sm" value={mode} onChange={setMode} options={[{ value: 'registered', label: '% logged' }, { value: 'available', label: '% of total' }]} />}
     >
       {!rows.length ? (
-        <Empty>Sin datos en el periodo.</Empty>
+        <Empty>No data in this period.</Empty>
       ) : (
         <div className="flex flex-col items-center gap-4 sm:flex-row">
           <div className="h-48 w-48 shrink-0">
@@ -68,7 +68,7 @@ function Distribution({ data }: { data: AnalysisData }) {
         </div>
       )}
       <p className="mt-3 text-xs text-muted">
-        {mode === 'registered' ? 'Porcentaje sobre el tiempo registrado.' : 'Porcentaje sobre las 24 h de cada día del periodo. El tiempo sin registrar es desconocido, no tiempo libre.'}
+        {mode === 'registered' ? 'Share of logged time.' : 'Share of the 24 h in each day of the period. Unlogged time is unknown, not free time.'}
       </p>
     </Card>
   );
@@ -87,11 +87,11 @@ function Evolution({ data }: { data: AnalysisData }) {
 
   return (
     <Card
-      title="Evolución"
-      action={<Segmented size="sm" value={g} onChange={setG} options={[{ value: 'day', label: 'Día' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' }, { value: 'year', label: 'Año' }]} />}
+      title="Trend"
+      action={<Segmented size="sm" value={g} onChange={setG} options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]} />}
     >
       {!cats.length ? (
-        <Empty>Sin datos en el periodo.</Empty>
+        <Empty>No data in this period.</Empty>
       ) : (
         <>
           <div className="h-60 w-full">
@@ -146,22 +146,22 @@ function Comparison({ data }: { data: AnalysisData }) {
   const Diff = ({ d, pct }: { d: number; pct: number | null }) => (
     <span className={cx('whitespace-nowrap tabular-nums', d > 0 ? 'text-accent' : d < 0 ? 'text-danger' : 'text-muted')}>
       {d > 0 ? '+' : d < 0 ? '−' : ''}{formatDuration(Math.abs(d))}
-      <span className="ml-1 text-xs text-muted">{pct === null ? 'nuevo' : `${pct > 0 ? '+' : ''}${formatPercent(pct, 0)}`}</span>
+      <span className="ml-1 text-xs text-muted">{pct === null ? 'new' : `${pct > 0 ? '+' : ''}${formatPercent(pct, 0)}`}</span>
     </span>
   );
 
   return (
     <Card
-      title="Comparación de periodos"
-      action={<Segmented size="sm" value={kind} onChange={(k) => { setKind(k); if (k === 'custom') setCustom(def); }} options={[{ value: 'week', label: 'Semanas' }, { value: 'month', label: 'Meses' }, { value: 'custom', label: 'Personalizado' }]} />}
+      title="Period comparison"
+      action={<Segmented size="sm" value={kind} onChange={(k) => { setKind(k); if (k === 'custom') setCustom(def); }} options={[{ value: 'week', label: 'Weeks' }, { value: 'month', label: 'Months' }, { value: 'custom', label: 'Custom' }]} />}
     >
       {kind === 'custom' && (
         <div className="mb-3 grid grid-cols-2 gap-2">
           {(['a', 'b'] as const).map((k) => (
             <div key={k} className="flex flex-col gap-2 rounded-xl bg-surface2 p-2">
-              <span className="text-xs font-semibold text-muted">{k === 'a' ? 'Periodo A' : 'Periodo B'}</span>
-              <Field label="Desde">{(id) => <Input id={id} type="date" value={custom[k].start} onChange={(e) => e.target.value && setCustom({ ...custom, [k]: { ...custom[k], start: e.target.value } })} />}</Field>
-              <Field label="Hasta">{(id) => <Input id={id} type="date" value={custom[k].end} onChange={(e) => e.target.value && setCustom({ ...custom, [k]: { ...custom[k], end: e.target.value } })} />}</Field>
+              <span className="text-xs font-semibold text-muted">{k === 'a' ? 'Period A' : 'Period B'}</span>
+              <Field label="From">{(id) => <Input id={id} type="date" value={custom[k].start} onChange={(e) => e.target.value && setCustom({ ...custom, [k]: { ...custom[k], start: e.target.value } })} />}</Field>
+              <Field label="To">{(id) => <Input id={id} type="date" value={custom[k].end} onChange={(e) => e.target.value && setCustom({ ...custom, [k]: { ...custom[k], end: e.target.value } })} />}</Field>
             </div>
           ))}
         </div>
@@ -170,10 +170,10 @@ function Comparison({ data }: { data: AnalysisData }) {
         <table className="w-full min-w-[22rem] text-sm">
           <thead>
             <tr className="text-left text-xs text-muted">
-              <th className="py-1.5 font-semibold">Categoría</th>
+              <th className="py-1.5 font-semibold">Category</th>
               <th className="py-1.5 text-right font-semibold">A · {fmtRange(ranges.a)}</th>
               <th className="py-1.5 text-right font-semibold">B · {fmtRange(ranges.b)}</th>
-              <th className="py-1.5 text-right font-semibold">Diferencia</th>
+              <th className="py-1.5 text-right font-semibold">Difference</th>
             </tr>
           </thead>
           <tbody>
@@ -213,7 +213,7 @@ function Heatmap({ data }: { data: AnalysisData }) {
   days.forEach((d, i) => (i % 7 === 0 ? weeks.push([d]) : weeks[weeks.length - 1].push(d)));
 
   return (
-    <Card title="Mapa de actividad">
+    <Card title="Activity map">
       <div className="overflow-x-auto pb-1">
         <div className="flex w-max gap-[3px]">
           {weeks.map((w) => (
@@ -223,7 +223,7 @@ function Heatmap({ data }: { data: AnalysisData }) {
                 return (
                   <div
                     key={d}
-                    title={`${formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}: ${s ? formatDuration(s) : 'sin registros'}`}
+                    title={`${formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}: ${s ? formatDuration(s) : 'no entries'}`}
                     className="h-3.5 w-3.5 rounded-[3px] border border-line/60"
                     style={{ background: s ? `rgb(var(--accent) / ${OPACITY[level(s)]})` : 'rgb(var(--surface-2))' }}
                   />
@@ -234,8 +234,8 @@ function Heatmap({ data }: { data: AnalysisData }) {
         </div>
       </div>
       <div className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-        Menos {OPACITY.map((o, i) => <span key={i} className="h-3 w-3 rounded-[3px] border border-line/60" style={{ background: o ? `rgb(var(--accent) / ${o})` : 'rgb(var(--surface-2))' }} />)} Más
-        <span className="ml-auto">Máx. {formatDuration(max)}/día</span>
+        Less {OPACITY.map((o, i) => <span key={i} className="h-3 w-3 rounded-[3px] border border-line/60" style={{ background: o ? `rgb(var(--accent) / ${o})` : 'rgb(var(--surface-2))' }} />)} More
+        <span className="ml-auto">Max {formatDuration(max)}/day</span>
       </div>
     </Card>
   );
@@ -249,9 +249,9 @@ function Ranking({ data }: { data: AnalysisData }) {
   const nameOf = (k: string) => (k.startsWith('cat:') ? `${lookup.category.get(k.slice(4))?.name ?? '—'} (general)` : (lookup.activity.get(k)?.name ?? '—'));
   const catOf = (k: string) => (k.startsWith('cat:') ? k.slice(4) : (lookup.activity.get(k)?.categoryId ?? ''));
   return (
-    <Card title="Ranking de actividades">
+    <Card title="Top activities">
       {!acts.length ? (
-        <Empty>Sin datos en el periodo.</Empty>
+        <Empty>No data in this period.</Empty>
       ) : (
         <ol className="flex flex-col gap-2.5">
           {acts.map((a, i) => (
@@ -259,7 +259,7 @@ function Ranking({ data }: { data: AnalysisData }) {
               <div className="flex items-baseline gap-2 text-sm">
                 <span className="w-5 text-xs tabular-nums text-muted">{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate font-medium">{nameOf(a.key)}</span>
-                <span className="text-xs text-muted">{a.count} ses.</span>
+                <span className="text-xs text-muted">{plural(a.count, 'session')}</span>
                 <span className="w-16 text-right tabular-nums">{formatDuration(a.seconds)}</span>
               </div>
               <div className="ml-7"><ProgressBar ratio={a.seconds / max} color={categoryColor(lookup, catOf(a.key))} /></div>
@@ -269,7 +269,7 @@ function Ranking({ data }: { data: AnalysisData }) {
       )}
       {subs.length > 0 && (
         <>
-          <h4 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-muted">Subactividades · frecuencia</h4>
+          <h4 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-muted">Subactivities · frequency</h4>
           <ul className="flex flex-col gap-1 text-sm">
             {subs.map((s) => (
               <li key={s.key} className="flex gap-2">
@@ -279,7 +279,7 @@ function Ranking({ data }: { data: AnalysisData }) {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted">Tiempo solo cuando se conoce el tiempo individual.</p>
+          <p className="mt-2 text-xs text-muted">Time shown only when individual time is known.</p>
         </>
       )}
     </Card>
@@ -291,20 +291,20 @@ function Sleep({ data }: { data: AnalysisData }) {
   const days = rangeKeys(data.filter.start, data.filter.end).slice(-120);
   const chart = days.map((d) => ({ label: formatDate(d, { day: 'numeric', month: 'short' }), h: st.perDay.has(d) ? hours(st.perDay.get(d)!) : null }));
   return (
-    <Card title="Sueño">
+    <Card title="Sleep">
       {!st.nights ? (
-        <Empty>Sin registros de sueño en el periodo.</Empty>
+        <Empty>No sleep logged in this period.</Empty>
       ) : (
         <>
           <dl className="mb-3 grid grid-cols-4 gap-2 text-center">
-            {[['Media', st.average], ['Mín.', st.min], ['Máx.', st.max]].map(([l, v]) => (
+            {[['Average', st.average], ['Min', st.min], ['Max', st.max]].map(([l, v]) => (
               <div key={l as string} className="rounded-xl bg-surface2 p-2">
                 <dt className="text-xs text-muted">{l}</dt>
                 <dd className="font-mono text-sm font-semibold tabular-nums">{formatDuration(v as number)}</dd>
               </div>
             ))}
             <div className="rounded-xl bg-surface2 p-2">
-              <dt className="text-xs text-muted">Noches</dt>
+              <dt className="text-xs text-muted">Nights</dt>
               <dd className="font-mono text-sm font-semibold tabular-nums">{st.nights}</dd>
             </div>
           </dl>
@@ -314,13 +314,13 @@ function Sleep({ data }: { data: AnalysisData }) {
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} />
                 <YAxis tickLine={false} axisLine={false} width={44} unit=" h" domain={[0, 'dataMax + 1']} allowDecimals={false} />
-                <Tooltip formatter={(v) => [tooltipDuration(v), 'Sueño']} />
+                <Tooltip formatter={(v) => [tooltipDuration(v), 'Sleep']} />
                 <ReferenceLine y={hours(st.average)} stroke="rgb(var(--muted))" strokeDasharray="4 4" />
                 <Line type="monotone" dataKey="h" stroke="rgb(var(--accent))" strokeWidth={2} dot={{ r: 3, strokeWidth: 2, stroke: 'rgb(var(--surface))' }} connectNulls isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-1 text-xs text-muted">Línea discontinua: media. Los días sin registro no se rellenan.</p>
+          <p className="mt-1 text-xs text-muted">Dashed line: average. Days without entries aren’t filled in.</p>
         </>
       )}
     </Card>
@@ -331,9 +331,9 @@ function GoalsProgress() {
   const { snapshot, subsByEntry } = useStore();
   const goals = snapshot.goals.filter((g) => !g.archived && g.type !== 'result');
   return (
-    <Card title="Progreso de objetivos">
+    <Card title="Goal progress">
       {!goals.length ? (
-        <Empty>No hay objetivos de tiempo o frecuencia.</Empty>
+        <Empty>No time or frequency goals.</Empty>
       ) : (
         <ul className="flex flex-col gap-3">
           {goals.map((g) => {
@@ -362,9 +362,9 @@ function TenThousand({ data }: { data: AnalysisData }) {
   const all = applyFilter(snapshot.entries, data.filter, data.ctx, true);
   const top = sumBy(all, activityKey).filter((a) => !a.key.startsWith('cat:')).slice(0, 5);
   return (
-    <Card title="Referencia de 10.000 horas">
+    <Card title="10,000-hour benchmark">
       {!top.length ? (
-        <Empty>Sin actividades registradas.</Empty>
+        <Empty>No activities logged.</Empty>
       ) : (
         <ul className="flex flex-col gap-3">
           {top.map((a) => (
@@ -379,7 +379,7 @@ function TenThousand({ data }: { data: AnalysisData }) {
           ))}
         </ul>
       )}
-      <p className="mt-3 text-xs text-muted">Tiempo acumulado histórico. Es una referencia popular de práctica, no una garantía de alcanzar nivel experto.</p>
+      <p className="mt-3 text-xs text-muted">All-time total. A popular practice benchmark, not a guarantee of reaching expert level.</p>
     </Card>
   );
 }

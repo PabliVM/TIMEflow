@@ -160,11 +160,11 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const METHOD_LABEL: Record<EntryMethod, string> = {
-  duration: 'Duración',
-  range: 'Horario',
-  timer: 'Temporizador',
+  duration: 'Duration',
+  range: 'Time range',
+  timer: 'Timer',
   pomodoro: 'Pomodoro',
-  sleep: 'Sueño',
+  sleep: 'Sleep',
 };
 
 export const MAX_ENTRY_SECONDS = 24 * 3600;

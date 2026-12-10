@@ -3,15 +3,15 @@
 import { useEffect, useState } from 'react';
 import { getSync, syncAvailable } from '@/data';
 import type { SyncStatus } from '@/data/sync';
-import { formatDateTime } from '@/domain/format';
+import { formatDateTime, plural } from '@/domain/format';
 import { Button, Card, Field, Input, cx } from '../primitives';
 import { useUI } from '../ui-context';
 
 const STATE_LABEL: Record<SyncStatus['state'], string> = {
-  'signed-out': 'Sin sesión',
-  syncing: 'Sincronizando…',
-  synced: 'Sincronizado',
-  offline: 'Sin conexión',
+  'signed-out': 'Signed out',
+  syncing: 'Syncing…',
+  synced: 'Synced',
+  offline: 'Offline',
   error: 'Error',
 };
 
@@ -40,7 +40,7 @@ export function SyncCard() {
     try {
       await fn();
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Algo ha fallado.' });
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Something went wrong.' });
     } finally {
       setBusy(false);
     }
@@ -50,16 +50,16 @@ export function SyncCard() {
 
   if (status.state === 'signed-out')
     return (
-      <Card title="Sincronización entre dispositivos" className="md:col-span-2">
-        <p className="mb-3 text-sm text-muted">Inicia sesión para guardar tus datos en la nube y verlos en el móvil y el ordenador. Sin sesión, todo sigue guardado solo en este dispositivo.</p>
+      <Card title="Sync across devices" className="md:col-span-2">
+        <p className="mb-3 text-sm text-muted">Sign in to save your data to the cloud and see it on your phone and computer. Signed out, everything stays on this device only.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
-          <Field label="Contraseña" hint="Mínimo 6 caracteres.">
+          <Field label="Password" hint="At least 6 characters.">
             {(id) => <Input id={id} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
           </Field>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="primary" disabled={!valid || busy} onClick={() => run(() => sync.signIn(email, password))}>Entrar</Button>
+          <Button variant="primary" disabled={!valid || busy} onClick={() => run(() => sync.signIn(email, password))}>Sign in</Button>
           <Button
             disabled={!valid || busy}
             onClick={() =>
@@ -68,7 +68,7 @@ export function SyncCard() {
               })
             }
           >
-            Crear cuenta
+            Create account
           </Button>
         </div>
         {msg && <p className={cx('mt-3 rounded-xl p-3 text-sm', msg.ok ? 'bg-accent/10' : 'bg-danger/10 text-danger')}>{msg.text}</p>}
@@ -76,7 +76,7 @@ export function SyncCard() {
     );
 
   return (
-    <Card title="Sincronización entre dispositivos" className="md:col-span-2">
+    <Card title="Sync across devices" className="md:col-span-2">
       <div className="flex flex-wrap items-center gap-3">
         <span
           className={cx(
@@ -89,20 +89,20 @@ export function SyncCard() {
         <span className="min-w-0 flex-1 truncate text-sm">{status.email}</span>
       </div>
       <p className="mt-2 text-sm text-muted">
-        {status.lastSync ? `Última sincronización: ${formatDateTime(status.lastSync, true)}` : 'Aún no se ha sincronizado.'}
-        {status.pending > 0 && ` · ${status.pending} cambios pendientes de subir`}
+        {status.lastSync ? `Last synced: ${formatDateTime(status.lastSync, true)}` : 'Not synced yet.'}
+        {status.pending > 0 && ` · ${plural(status.pending, 'change')} waiting to upload`}
       </p>
       {status.error && <p className="mt-2 rounded-xl bg-danger/10 p-3 text-sm text-danger">{status.error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button icon="restore" onClick={() => sync.schedule()} disabled={status.state === 'syncing'}>Sincronizar ahora</Button>
+        <Button icon="restore" onClick={() => sync.schedule()} disabled={status.state === 'syncing'}>Sync now</Button>
         <Button
           variant="ghost"
           onClick={async () => {
-            const ok = await ui.confirm({ title: 'Cerrar sesión', message: 'Los datos se quedan en este dispositivo, pero dejarán de sincronizarse.', confirmLabel: 'Cerrar sesión' });
+            const ok = await ui.confirm({ title: 'Sign out', message: 'Your data stays on this device but will stop syncing.', confirmLabel: 'Sign out' });
             if (ok) run(() => sync.signOut());
           }}
         >
-          Cerrar sesión
+          Sign out
         </Button>
       </div>
     </Card>

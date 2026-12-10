@@ -72,13 +72,13 @@ export function MonthView({
         <div className="flex items-center gap-2">
           <h2 className="flex-1 font-display text-base font-semibold first-letter:uppercase">{formatDayLong(selected)}</h2>
           <Button icon="plus" variant="primary" onClick={() => openEntryForm({ date: selected })}>
-            Registrar
+            Add
           </Button>
         </div>
         <DayList entries={dayEntries} />
         {dayEntries.length > 0 && (
           <div className="rounded-2xl border border-line bg-surface p-4">
-            <CategorySummary entries={dayEntries} title="Resumen del día" />
+            <CategorySummary entries={dayEntries} title="Day overview" />
           </div>
         )}
       </section>

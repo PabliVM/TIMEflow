@@ -95,7 +95,7 @@ function Shell() {
           onClick={() => ui.openEntryForm({})}
           className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accentfg"
         >
-          <Icon name="plus" size={18} /> Nuevo registro
+          <Icon name="plus" size={18} /> New entry
         </button>
       </aside>
 
@@ -119,7 +119,7 @@ function Shell() {
       >
         {!persistent && (
           <p className="mb-4 rounded-xl bg-warn/15 px-3 py-2 text-sm">
-            El almacenamiento local no está disponible en este navegador: los datos se perderán al cerrar.
+            Local storage isn’t available in this browser: your data will be lost when you close it.
           </p>
         )}
         {mod === 'registro' && <RegisterView />}
@@ -135,7 +135,7 @@ function Shell() {
           {mod === 'registro' && (
             <button
               type="button"
-              aria-label="Nuevo registro"
+              aria-label="New entry"
               onClick={() => ui.openEntryForm({})}
               className="ml-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accentfg shadow-lg shadow-accent/30"
             >

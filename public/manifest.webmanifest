@@ -1,8 +1,8 @@
 {
   "name": "TIMEFLOW",
   "short_name": "TIMEFLOW",
-  "description": "Registra, organiza y analiza en qué inviertes tu tiempo.",
-  "lang": "es",
+  "description": "Track, organise and analyse where your time goes.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

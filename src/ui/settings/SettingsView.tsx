@@ -8,6 +8,7 @@ import type { Activity, Category, Subactivity } from '@/domain/types';
 import { todayKey } from '@/domain/time';
 import { useStore, UserError } from '@/state/store';
 import type { NodeKind } from '@/state/store';
+import { plural } from '@/domain/format';
 import { downloadFile } from '../hooks';
 import { Icon } from '../icons';
 import { Button, Card, Field, IconButton, Input, Segmented, Select, Sheet, cx } from '../primitives';
@@ -26,28 +27,28 @@ function EditNode({ kind, node, onClose }: { kind: NodeKind; node: Node; onClose
   const save = async (patch: { name?: string; color?: string; archived?: boolean }) => {
     try {
       await updateNode(kind, node.id, patch);
-      ui.toast('Guardado');
+      ui.toast('Saved');
       onClose();
     } catch (e) {
-      setError(e instanceof UserError ? e.message : 'No se pudo guardar.');
+      setError(e instanceof UserError ? e.message : 'Couldn’t save.');
     }
   };
   return (
     <Sheet
       open
       onClose={onClose}
-      title={kind === 'category' ? 'Editar categoría' : kind === 'activity' ? 'Editar actividad' : 'Editar subactividad'}
+      title={kind === 'category' ? 'Edit category' : kind === 'activity' ? 'Edit activity' : 'Edit subactivity'}
       footer={
         <>
           <Button icon={node.archived ? 'restore' : 'archive'} variant="ghost" onClick={() => save({ archived: !node.archived })}>
-            {node.archived ? 'Reactivar' : 'Archivar'}
+            {node.archived ? 'Restore' : 'Archive'}
           </Button>
-          <Button className="flex-1" variant="primary" onClick={() => save(kind === 'category' ? { name, color } : { name })}>Guardar</Button>
+          <Button className="flex-1" variant="primary" onClick={() => save(kind === 'category' ? { name, color } : { name })}>Save</Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Nombre">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label="Name">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         {kind === 'category' && (
           <div className="flex flex-col gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted">Color</span>
@@ -57,12 +58,12 @@ function EditNode({ kind, node, onClose }: { kind: NodeKind; node: Node; onClose
                   className={cx('h-11 w-11 rounded-xl', c === color && 'ring-2 ring-fg ring-offset-2 ring-offset-surface')} style={{ background: c }} />
               ))}
               <label className="flex h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm">
-                Otro <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-7 w-9 cursor-pointer bg-transparent" />
+                Other <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-7 w-9 cursor-pointer bg-transparent" />
               </label>
             </div>
           </div>
         )}
-        {node.archived && <p className="text-sm text-muted">Archivado: no aparece al registrar, pero su histórico se conserva.</p>}
+        {node.archived && <p className="text-sm text-muted">Archived: hidden when logging, but its history is kept.</p>}
         {error && <p className="rounded-xl bg-danger/10 p-3 text-sm text-danger" role="alert">{error}</p>}
       </div>
     </Sheet>
@@ -80,7 +81,7 @@ function AddInline({ kind, parentId, label }: { kind: NodeKind; parentId: string
       setName('');
       setOpen(false);
     } catch (e) {
-      ui.toast(e instanceof UserError ? e.message : 'No se pudo crear.');
+      ui.toast(e instanceof UserError ? e.message : 'Couldn’t create.');
     }
   };
   if (!open)
@@ -91,9 +92,9 @@ function AddInline({ kind, parentId, label }: { kind: NodeKind; parentId: string
     );
   return (
     <div className="flex gap-2 py-1">
-      <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre" onKeyDown={(e) => e.key === 'Enter' && add()} />
-      <Button variant="primary" onClick={add}>Añadir</Button>
-      <IconButton icon="x" label="Cancelar" onClick={() => setOpen(false)} />
+      <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" onKeyDown={(e) => e.key === 'Enter' && add()} />
+      <Button variant="primary" onClick={add}>Add</Button>
+      <IconButton icon="x" label="Cancel" onClick={() => setOpen(false)} />
     </div>
   );
 }
@@ -105,18 +106,18 @@ function NodeRow({ kind, node, color, first, last, expanded, onToggle, onEdit, d
   return (
     <div className={cx('flex min-h-12 items-center gap-1 rounded-xl pr-1', node.archived && 'opacity-55')} style={{ paddingLeft: depth * 16 }}>
       {onToggle ? (
-        <IconButton icon={expanded ? 'down' : 'right'} label={expanded ? 'Contraer' : 'Expandir'} onClick={onToggle} size={18} />
+        <IconButton icon={expanded ? 'down' : 'right'} label={expanded ? 'Collapse' : 'Expand'} onClick={onToggle} size={18} />
       ) : (
         <span className="w-11 shrink-0" />
       )}
       <span className={cx('shrink-0 rounded-full', kind === 'category' ? 'h-3.5 w-3.5' : 'h-2 w-2')} style={{ background: color }} />
       <button type="button" onClick={onToggle ?? onEdit} className="min-h-11 min-w-0 flex-1 truncate px-2 text-left text-sm font-medium">
         {node.name}
-        {node.archived && <span className="ml-2 text-xs text-muted">archivado</span>}
+        {node.archived && <span className="ml-2 text-xs text-muted">archived</span>}
       </button>
-      <IconButton icon="up" label="Subir" size={16} disabled={first} onClick={() => moveNode(kind, node.id, -1)} />
-      <IconButton icon="down" label="Bajar" size={16} disabled={last} onClick={() => moveNode(kind, node.id, 1)} />
-      <IconButton icon="edit" label="Editar" size={16} onClick={onEdit} />
+      <IconButton icon="up" label="Move up" size={16} disabled={first} onClick={() => moveNode(kind, node.id, -1)} />
+      <IconButton icon="down" label="Move down" size={16} disabled={last} onClick={() => moveNode(kind, node.id, 1)} />
+      <IconButton icon="edit" label="Edit" size={16} onClick={onEdit} />
     </div>
   );
 }
@@ -132,10 +133,10 @@ function CategoriesTab() {
 
   return (
     <Card
-      title="Categorías, actividades y subactividades"
+      title="Categories, activities and subactivities"
       action={
         <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
-          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Mostrar archivados
+          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived
         </label>
       }
     >
@@ -157,19 +158,19 @@ function CategoriesTab() {
                             {subs.map((s, si) => (
                               <NodeRow key={s.id} kind="subactivity" node={s} color={c.color} depth={2} first={si === 0} last={si === subs.length - 1} onEdit={() => setEditing({ kind: 'subactivity', node: s })} />
                             ))}
-                            <div style={{ paddingLeft: 2 * 16 + 44 }}><AddInline kind="subactivity" parentId={a.id} label="Subactividad" /></div>
+                            <div style={{ paddingLeft: 2 * 16 + 44 }}><AddInline kind="subactivity" parentId={a.id} label="Subactivity" /></div>
                           </div>
                         )}
                       </div>
                     );
                   })}
-                  <div style={{ paddingLeft: 16 + 44 }}><AddInline kind="activity" parentId={c.id} label="Actividad" /></div>
+                  <div style={{ paddingLeft: 16 + 44 }}><AddInline kind="activity" parentId={c.id} label="Activity" /></div>
                 </div>
               )}
             </div>
           );
         })}
-        <div className="pt-2"><AddInline kind="category" parentId={null} label="Nueva categoría" /></div>
+        <div className="pt-2"><AddInline kind="category" parentId={null} label="New category" /></div>
       </div>
       {editing && <EditNode kind={editing.kind} node={editing.node} onClose={() => setEditing(null)} />}
     </Card>
@@ -182,34 +183,34 @@ function PrefsTab() {
   const sleepActs = snapshot.activities.filter((a) => !a.archived).sort(bySort);
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Card title="Calendario">
+      <Card title="Calendar">
         <div className="flex flex-col gap-4">
-          <Field label="Vista inicial">
-            {() => <Segmented value={s.defaultCalendarView} onChange={(v) => updateSettings({ defaultCalendarView: v })} options={[{ value: 'day', label: 'Día' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' }]} />}
+          <Field label="Default view">
+            {() => <Segmented value={s.defaultCalendarView} onChange={(v) => updateSettings({ defaultCalendarView: v })} options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} />}
           </Field>
-          <Field label="Primer día de la semana">
-            {() => <Segmented value={String(s.weekStartsOn)} onChange={(v) => updateSettings({ weekStartsOn: Number(v) as 0 | 1 })} options={[{ value: '1', label: 'Lunes' }, { value: '0', label: 'Domingo' }]} />}
+          <Field label="First day of the week">
+            {() => <Segmented value={String(s.weekStartsOn)} onChange={(v) => updateSettings({ weekStartsOn: Number(v) as 0 | 1 })} options={[{ value: '1', label: 'Monday' }, { value: '0', label: 'Sunday' }]} />}
           </Field>
-          <Field label="Formato de hora">
-            {() => <Segmented value={s.use24h ? '24' : '12'} onChange={(v) => updateSettings({ use24h: v === '24' })} options={[{ value: '24', label: '24 horas' }, { value: '12', label: '12 horas' }]} />}
+          <Field label="Time format">
+            {() => <Segmented value={s.use24h ? '24' : '12'} onChange={(v) => updateSettings({ use24h: v === '24' })} options={[{ value: '24', label: '24-hour' }, { value: '12', label: '12-hour' }]} />}
           </Field>
         </div>
       </Card>
-      <Card title="Apariencia y sueño">
+      <Card title="Appearance and sleep">
         <div className="flex flex-col gap-4">
-          <Field label="Tema">
-            {() => <Segmented value={s.theme} onChange={(theme) => updateSettings({ theme })} options={[{ value: 'system', label: 'Sistema' }, { value: 'light', label: 'Claro' }, { value: 'dark', label: 'Oscuro' }]} />}
+          <Field label="Theme">
+            {() => <Segmented value={s.theme} onChange={(theme) => updateSettings({ theme })} options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />}
           </Field>
-          <Field label="Fondo">
-            {() => <Segmented value={s.background === 'stars' || s.background === 'plain' ? s.background : 'forest'} onChange={(background) => updateSettings({ background })} options={[{ value: 'forest', label: 'Bosque' }, { value: 'stars', label: 'Estrellas' }, { value: 'plain', label: 'Liso' }]} />}
+          <Field label="Background">
+            {() => <Segmented value={s.background === 'stars' || s.background === 'plain' ? s.background : 'forest'} onChange={(background) => updateSettings({ background })} options={[{ value: 'forest', label: 'Forest' }, { value: 'stars', label: 'Stars' }, { value: 'plain', label: 'Plain' }]} />}
           </Field>
-          <Field label="Actividad de sueño" hint="Se usa por defecto en el registro de sueño.">
+          <Field label="Sleep activity" hint="Used by default when logging sleep.">
             {(id) => (
               <Select id={id} value={s.sleepActivityId ?? ''} onChange={(e) => {
                 const a = snapshot.activities.find((x) => x.id === e.target.value);
                 updateSettings({ sleepActivityId: a?.id, sleepCategoryId: a?.categoryId, sleepSubactivityId: undefined });
               }}>
-                <option value="">Ninguna</option>
+                <option value="">None</option>
                 {sleepActs.map((a) => <option key={a.id} value={a.id}>{snapshot.categories.find((c) => c.id === a.categoryId)?.name} › {a.name}</option>)}
               </Select>
             )}
@@ -227,8 +228,8 @@ function DataTab() {
   const [check, setCheck] = useState<(BackupValidation & { name: string }) | null>(null);
 
   const exportJson = () => {
-    downloadFile(`timeflow-copia-${todayKey()}.json`, JSON.stringify(toBackup(snapshot), null, 2), 'application/json');
-    ui.toast('Copia exportada');
+    downloadFile(`timeflow-backup-${todayKey()}.json`, JSON.stringify(toBackup(snapshot), null, 2), 'application/json');
+    ui.toast('Backup exported');
   };
 
   const onFile = async (f: File | undefined) => {
@@ -236,7 +237,7 @@ function DataTab() {
     try {
       setCheck({ ...validateBackup(JSON.parse(await f.text())), name: f.name });
     } catch {
-      setCheck({ ok: false, errors: ['El archivo no es un JSON válido.'], name: f.name });
+      setCheck({ ok: false, errors: ['This file isn’t valid JSON.'], name: f.name });
     }
     if (fileRef.current) fileRef.current.value = '';
   };
@@ -244,43 +245,43 @@ function DataTab() {
   const doImport = async () => {
     if (!check?.snapshot) return;
     const ok = await ui.confirm({
-      title: 'Sustituir todos los datos',
-      message: `Se reemplazarán ${snapshot.entries.length} registros actuales por ${check.snapshot.entries.length} del archivo. Antes se descargará una copia de seguridad de los datos actuales.`,
-      confirmLabel: 'Sustituir',
+      title: 'Replace all data',
+      message: `Your ${plural(snapshot.entries.length, 'current entry', 'current entries')} will be replaced by ${plural(check.snapshot.entries.length, 'entry', 'entries')} from the file. A backup of your current data will be downloaded first.`,
+      confirmLabel: 'Replace',
       danger: true,
     });
     if (!ok) return;
-    downloadFile(`timeflow-antes-de-importar-${todayKey()}.json`, JSON.stringify(toBackup(snapshot), null, 2), 'application/json');
+    downloadFile(`timeflow-before-import-${todayKey()}.json`, JSON.stringify(toBackup(snapshot), null, 2), 'application/json');
     await replaceAll(check.snapshot);
     setCheck(null);
-    ui.toast('Datos importados');
+    ui.toast('Data imported');
   };
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <SyncCard />
-      <Card title="Exportar">
-        <p className="mb-3 text-sm text-muted">{snapshot.entries.length} registros · {snapshot.categories.length} categorías · {snapshot.goals.length} objetivos.</p>
+      <Card title="Export">
+        <p className="mb-3 text-sm text-muted">{plural(snapshot.entries.length, 'entry', 'entries')} · {plural(snapshot.categories.length, 'category', 'categories')} · {plural(snapshot.goals.length, 'goal')}.</p>
         <div className="flex flex-wrap gap-2">
-          <Button icon="download" variant="primary" onClick={exportJson}>Copia completa (JSON)</Button>
-          <Button icon="download" onClick={() => { downloadFile(`timeflow-registros-${todayKey()}.csv`, entriesToCsv(snapshot, snapshot.entries), 'text/csv;charset=utf-8'); ui.toast('CSV exportado'); }}>
-            Registros (CSV)
+          <Button icon="download" variant="primary" onClick={exportJson}>Full backup (JSON)</Button>
+          <Button icon="download" onClick={() => { downloadFile(`timeflow-entries-${todayKey()}.csv`, entriesToCsv(snapshot, snapshot.entries), 'text/csv;charset=utf-8'); ui.toast('CSV exported'); }}>
+            Entries (CSV)
           </Button>
         </div>
       </Card>
-      <Card title="Importar copia">
-        <p className="mb-3 text-sm text-muted">Se valida la estructura antes de sustituir nada.</p>
+      <Card title="Import backup">
+        <p className="mb-3 text-sm text-muted">The structure is checked before anything is replaced.</p>
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-        <Button icon="upload" onClick={() => fileRef.current?.click()}>Elegir archivo JSON</Button>
+        <Button icon="upload" onClick={() => fileRef.current?.click()}>Choose JSON file</Button>
         {check && (
           <div className={cx('mt-3 rounded-xl p-3 text-sm', check.ok ? 'bg-accent/10' : 'bg-danger/10 text-danger')}>
             <p className="font-semibold">{check.name}</p>
             {check.ok && check.snapshot ? (
               <>
                 <p className="mt-1 text-fg">
-                  Válido: {check.snapshot.entries.length} registros, {check.snapshot.categories.length} categorías, {check.snapshot.goals.length} objetivos.
+                  Valid: {plural(check.snapshot.entries.length, 'entry', 'entries')}, {plural(check.snapshot.categories.length, 'category', 'categories')}, {plural(check.snapshot.goals.length, 'goal')}.
                 </p>
-                <Button variant="danger" className="mt-3" onClick={doImport}>Sustituir mis datos</Button>
+                <Button variant="danger" className="mt-3" onClick={doImport}>Replace my data</Button>
               </>
             ) : (
               <ul className="mt-1 list-disc pl-5">{check.errors.map((e) => <li key={e}>{e}</li>)}</ul>
@@ -299,7 +300,7 @@ export function SettingsView() {
       <h1 className="font-display text-2xl font-semibold tracking-tight">Settings</h1>
       <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         <Segmented value={tab} onChange={setTab} className="min-w-[18rem] md:max-w-md"
-          options={[{ value: 'categories', label: 'Categorías' }, { value: 'prefs', label: 'Preferencias' }, { value: 'data', label: 'Datos' }]} />
+          options={[{ value: 'categories', label: 'Categories' }, { value: 'prefs', label: 'Preferences' }, { value: 'data', label: 'Data' }]} />
       </div>
       {tab === 'categories' && <CategoriesTab />}
       {tab === 'prefs' && <PrefsTab />}

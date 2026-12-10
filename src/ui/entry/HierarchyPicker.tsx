@@ -45,13 +45,13 @@ function Creator({ kind, parentId, onCreated }: { kind: NodeKind; parentId: stri
       setOpen(false);
       onCreated(id);
     } catch (e) {
-      toast(e instanceof UserError ? e.message : 'No se pudo crear.');
+      toast(e instanceof UserError ? e.message : 'Couldn’t create.');
     }
   };
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-10 items-center gap-1 rounded-full border border-dashed border-line px-3.5 text-sm text-muted hover:text-fg">
-        <Icon name="plus" size={16} /> Nueva
+        <Icon name="plus" size={16} /> New
       </button>
     );
   return (
@@ -59,7 +59,7 @@ function Creator({ kind, parentId, onCreated }: { kind: NodeKind; parentId: stri
       <Input
         autoFocus
         value={name}
-        placeholder="Nombre"
+        placeholder="Name"
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
@@ -69,10 +69,10 @@ function Creator({ kind, parentId, onCreated }: { kind: NodeKind; parentId: stri
         }}
       />
       <button type="button" onClick={create} className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accentfg">
-        Crear
+        Create
       </button>
       <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-xl px-3 text-sm text-muted">
-        Cancelar
+        Cancel
       </button>
     </div>
   );
@@ -101,7 +101,7 @@ export function HierarchyPicker({ value, onChange, showSubDurations = true }: { 
 
   return (
     <div className="flex flex-col">
-      <Level title="Categoría" note="obligatoria">
+      <Level title="Category" note="required">
         <div className="flex flex-wrap gap-2">
           {cats.map((c) => (
             <Chip key={c.id} color={c.color} selected={c.id === value.categoryId} onClick={() => onChange({ categoryId: c.id, subs: [] })}>
@@ -112,7 +112,7 @@ export function HierarchyPicker({ value, onChange, showSubDurations = true }: { 
         </div>
       </Level>
 
-      <Level depth={1} color={color} title={catName ? `Actividad de ${catName}` : 'Actividad'} note="opcional" locked={!value.categoryId ? 'Elige primero una categoría.' : undefined}>
+      <Level depth={1} color={color} title={catName ? `Activity · ${catName}` : 'Activity'} note="optional" locked={!value.categoryId ? 'Choose a category first.' : undefined}>
         <div className="flex flex-wrap gap-2">
           {acts.map((a) => (
             <Chip
@@ -130,7 +130,7 @@ export function HierarchyPicker({ value, onChange, showSubDurations = true }: { 
 
       {/* Tercer nivel: visible al elegir actividad (o si el registro ya tiene subactividades). */}
       {(value.activityId || value.subs.length > 0) && (
-      <Level depth={2} color={color} title={actName ? `Subactividades de ${actName}` : 'Subactividades'} note="opcional, varias" locked={!value.activityId ? 'Elige primero una actividad.' : undefined}>
+      <Level depth={2} color={color} title={actName ? `Subactivities · ${actName}` : 'Subactivities'} note="optional, multiple" locked={!value.activityId ? 'Choose an activity first.' : undefined}>
         <div className="flex flex-wrap gap-2">
           {subs.map((s) => (
             <Chip key={s.id} color={color} selected={selectedSubs.has(s.id)} onClick={() => toggleSub(s.id)}>
@@ -145,7 +145,7 @@ export function HierarchyPicker({ value, onChange, showSubDurations = true }: { 
         </div>
           {showSubDurations && value.subs.length > 1 && (
             <div className="mt-1 flex flex-col gap-2 rounded-xl bg-surface2 p-3">
-              <p className="text-xs text-muted">Tiempo individual opcional. Está incluido en el total, no se suma.</p>
+              <p className="text-xs text-muted">Individual time is optional. It’s included in the total, not added to it.</p>
               {value.subs.map((s) => (
                 <label key={s.subactivityId} className="flex items-center gap-3 text-sm">
                   <span className="min-w-0 flex-1 truncate">{lookup.subactivity.get(s.subactivityId)?.name}</span>

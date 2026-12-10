@@ -41,11 +41,11 @@ export function entryLabel(entry: TimeEntry, subs: EntrySubactivity[], lk: Looku
     const a = lk.activity.get(entry.activityId);
     if (a) return a.name;
   }
-  return lk.category.get(entry.categoryId)?.name ?? 'Sin categoría';
+  return lk.category.get(entry.categoryId)?.name ?? 'No category';
 }
 
 export function entryPath(entry: TimeEntry, lk: Lookup): string {
-  const parts = [lk.category.get(entry.categoryId)?.name ?? 'Sin categoría'];
+  const parts = [lk.category.get(entry.categoryId)?.name ?? 'No category'];
   if (entry.activityId) parts.push(lk.activity.get(entry.activityId)?.name ?? '—');
   return parts.join(' › ');
 }

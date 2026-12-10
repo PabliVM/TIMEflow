@@ -88,12 +88,12 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
         sel.activityId && store.lookup.activity.get(sel.activityId)?.name,
         sel.subs.length ? sel.subs.map((x) => store.lookup.subactivity.get(x.subactivityId)?.name).join(', ') : '',
       ].filter(Boolean).join(' › ')
-    : 'Sin elegir';
+    : 'Not chosen';
   const whenSummary = range
     ? `${start}–${end}`
     : parseClockInput(dur)
       ? formatDuration(parseClockInput(dur)!)
-      : 'Sin indicar';
+      : 'Not set';
 
   const setDuration = (totalMin: number) => setDur(toClockInput(totalMin));
   const parsedDur = parseClockInput(dur);
@@ -110,22 +110,22 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
 
   const save = async () => {
     if (busy) return;
-    if (parsedDur === null) return setErrors(['Duración no válida: usa H:MM (los minutos van de 00 a 59).']);
+    if (parsedDur === null) return setErrors(['Invalid duration: use H:MM (minutes 00–59).']);
     const typed = parsedDur;
     let durationSeconds = typed;
     let startAt: string | undefined;
     let endAt: string | undefined;
     const errs: string[] = [];
     if (!typed && !start && !end && !lockedTimes) {
-      return setErrors(['Indica la duración o la hora de inicio y fin.']);
+      return setErrors(['Enter a duration or a start and end time.']);
     }
     if (start || end || lockedTimes) {
-      if (!range) errs.push('Indica hora de inicio y final distintas, o deja ambas vacías.');
+      if (!range) errs.push('Enter different start and end times, or leave both empty.');
       else {
         startAt = range.startAt;
         endAt = range.endAt;
         durationSeconds = typed || range.seconds;
-        if (durationSeconds > range.seconds) errs.push('La duración no puede superar el intervalo entre inicio y final.');
+        if (durationSeconds > range.seconds) errs.push('Duration can’t exceed the time between start and end.');
       }
     }
     errs.push(...validateEntry({ categoryId: sel.categoryId, durationSeconds, subactivities: sel.subs }));
@@ -152,10 +152,10 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
       await store.saveEntry(entry, sel.subs);
       await saveHitos(date);
       const marked = (goalId ? hitos.size : 0) + newHitos.length;
-      ui.toast(marked ? `Registro guardado · ${marked} hito${marked > 1 ? 's' : ''}` : existing ? 'Registro actualizado' : 'Registro guardado');
+      ui.toast(marked ? `Entry saved · ${marked} milestone${marked > 1 ? 's' : ''}` : existing ? 'Entry updated' : 'Entry saved');
       close();
     } catch {
-      setErrors(['No se pudo guardar. Inténtalo de nuevo.']);
+      setErrors(['Couldn’t save. Please try again.']);
     } finally {
       setBusy(false);
     }
@@ -163,7 +163,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
 
   const startTimer = async () => {
     if (busy) return;
-    if (!sel.categoryId) return setErrors(['Elige una categoría.']);
+    if (!sel.categoryId) return setErrors(['Choose a category.']);
     const subErr = validateEntry({ categoryId: sel.categoryId, durationSeconds: 24 * 3600, subactivities: sel.subs });
     if (subErr.length) return setErrors(subErr);
     setBusy(true);
@@ -172,10 +172,10 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
         { categoryId: sel.categoryId, activityId: sel.activityId, subactivities: sel.subs, goalId: goalId || undefined, notes: notes.trim() },
         'normal',
       );
-      ui.toast('Cronómetro iniciado');
+      ui.toast('Timer started');
       close();
     } catch (e) {
-      setErrors([e instanceof UserError ? e.message : 'No se pudo iniciar.']);
+      setErrors([e instanceof UserError ? e.message : 'Couldn’t start.']);
     } finally {
       setBusy(false);
     }
@@ -186,34 +186,34 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
       open
       wide
       onClose={close}
-      title={existing ? 'Editar registro' : 'Nuevo registro'}
+      title={existing ? 'Edit entry' : 'New entry'}
       footer={
         <>
-            <Button className="flex-1" onClick={close}>Cancelar</Button>
+            <Button className="flex-1" onClick={close}>Cancel</Button>
             {!existing && (
-              <Button className="flex-1" icon="play" onClick={startTimer} disabled={busy || timerActive} title="Empieza a cronometrar ahora">
-                Iniciar
+              <Button className="flex-1" icon="play" onClick={startTimer} disabled={busy || timerActive} title="Start timing now">
+                Start
               </Button>
             )}
-            <Button className="flex-1" variant="primary" onClick={save} disabled={busy}>Guardar</Button>
+            <Button className="flex-1" variant="primary" onClick={save} disabled={busy}>Save</Button>
         </>
       }
     >
       <div className="flex flex-col gap-5">
         {timerActive && !existing && (
-          <p className="rounded-xl bg-warn/15 p-3 text-sm">Ya hay un cronómetro en marcha: finalízalo desde la barra superior para iniciar otro.</p>
+          <p className="rounded-xl bg-warn/15 p-3 text-sm">A timer is already running: finish it from the top bar to start another.</p>
         )}
 
-        <FormSection step={1} title="Qué has hecho" summary={path}>
+        <FormSection step={1} title="What you did" summary={path}>
           <HierarchyPicker value={sel} onChange={setSel} />
         </FormSection>
 
-        <FormSection step={2} title="Cuándo y cuánto" summary={whenSummary}>
-            <Field label="Fecha">{(fid) => <Input id={fid} type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />}</Field>
-            <p className="rounded-xl bg-surface2 px-3 py-2 text-xs text-muted">Indica la duración, el horario o ambos. Con horario, la duración se calcula sola.</p>
+        <FormSection step={2} title="When and how long" summary={whenSummary}>
+            <Field label="Date">{(fid) => <Input id={fid} type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />}</Field>
+            <p className="rounded-xl bg-surface2 px-3 py-2 text-xs text-muted">Enter a duration, a time range or both. With a time range, duration is calculated for you.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-3">
-                <Field label="Duración" hint={parsedDur ? `= ${formatDuration(parsedDur)}` : 'H:MM · ej.: 130 → 1:30'}>
+                <Field label="Duration" hint={parsedDur ? `= ${formatDuration(parsedDur)}` : 'H:MM · e.g. 130 → 1:30'}>
                   {(fid) => (
                     <Input
                       id={fid}
@@ -236,39 +236,39 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
               </div>
               <div className="flex flex-col gap-3 border-t border-line pt-4 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Hora inicio">{(fid) => <Input id={fid} type="time" value={start} onChange={(e) => setTimes(e.target.value, end)} />}</Field>
-                  <Field label="Hora fin">{(fid) => <Input id={fid} type="time" value={end} onChange={(e) => setTimes(start, e.target.value)} />}</Field>
+                  <Field label="Start time">{(fid) => <Input id={fid} type="time" value={start} onChange={(e) => setTimes(e.target.value, end)} />}</Field>
+                  <Field label="End time">{(fid) => <Input id={fid} type="time" value={end} onChange={(e) => setTimes(start, e.target.value)} />}</Field>
                 </div>
                 <p className="text-xs text-muted">
                   {range ? (
                     <>
-                      Intervalo <strong className="text-fg">{formatDuration(range.seconds)}</strong>
-                      {range.crossesMidnight && ' · termina al día siguiente'}. Reduce la duración para descontar interrupciones.
+                      Range <strong className="text-fg">{formatDuration(range.seconds)}</strong>
+                      {range.crossesMidnight && ' · ends the next day'}. Shorten the duration to exclude breaks.
                     </>
                   ) : lockedTimes ? (
-                    'Obligatorio en registros del cronómetro.'
+                    'Required for timer entries.'
                   ) : (
-                    'Opcional.'
+                    'Optional.'
                   )}
                 </p>
               </div>
             </div>
           </FormSection>
-        <FormSection step={3} title="Objetivo, hitos y notas" summary={goal ? goal.name : 'opcional'}>
+        <FormSection step={3} title="Goal, milestones and notes" summary={goal ? goal.name : 'optional'}>
           <div className="flex items-end gap-2">
-            <Field label="Objetivo relacionado" className="flex-1">
+            <Field label="Related goal" className="flex-1">
               {(fid) => (
                 <Select id={fid} value={goalId} onChange={(e) => { setGoalId(e.target.value); setHitos(new Set()); setNewHitos([]); }}>
-                  <option value="">Ninguno</option>
+                  <option value="">None</option>
                   {goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </Select>
               )}
             </Field>
-            <Button icon="plus" onClick={() => setGoalFormOpen(true)}>Nuevo objetivo</Button>
+            <Button icon="plus" onClick={() => setGoalFormOpen(true)}>New goal</Button>
           </div>
           {goal && (
             <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted">Hitos conseguidos en esta sesión</span>
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">Milestones achieved this session</span>
               {hitoOptions.length > 0 || newHitos.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
                   {hitoOptions.map((m) => (
@@ -283,19 +283,19 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
                     </button>
                   ))}
                   {newHitos.map((n) => (
-                    <button key={n} type="button" onClick={() => setNewHitos(newHitos.filter((x) => x !== n))} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-accent bg-accent px-3.5 text-sm text-accentfg" aria-label={`Quitar ${n}`}>
+                    <button key={n} type="button" onClick={() => setNewHitos(newHitos.filter((x) => x !== n))} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-accent bg-accent px-3.5 text-sm text-accentfg" aria-label={`Remove ${n}`}>
                       <Icon name="target" size={16} /> {n} <Icon name="x" size={14} />
                     </button>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-muted">Este objetivo no tiene hitos pendientes.</p>
+                <p className="text-xs text-muted">This goal has no pending milestones.</p>
               )}
-              <AddMilestone placeholder="Nuevo hito conseguido hoy" onAdd={(n) => !newHitos.includes(n) && setNewHitos([...newHitos, n])} />
-              <p className="text-xs text-muted">Se guardan al pulsar Guardar, con la fecha del registro.</p>
+              <AddMilestone placeholder="New milestone achieved today" onAdd={(n) => !newHitos.includes(n) && setNewHitos([...newHitos, n])} />
+              <p className="text-xs text-muted">Saved when you tap Save, with the entry’s date.</p>
             </div>
           )}
-          <Field label="Notas">{(fid) => <Textarea id={fid} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />}</Field>
+          <Field label="Notes">{(fid) => <Textarea id={fid} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />}</Field>
         </FormSection>
 
         {errors.length > 0 && (

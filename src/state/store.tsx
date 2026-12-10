@@ -47,7 +47,7 @@ const Ctx = createContext<StoreValue | null>(null);
 
 export function useStore(): StoreValue {
   const v = useContext(Ctx);
-  if (!v) throw new Error('StoreProvider ausente');
+  if (!v) throw new Error('StoreProvider missing');
   return v;
 }
 
@@ -117,7 +117,7 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
   );
 
   const current = () => {
-    if (!ref.current) throw new Error('Datos no cargados');
+    if (!ref.current) throw new Error('Data not loaded');
     return ref.current;
   };
 
@@ -180,9 +180,9 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
       async createNode(kind: NodeKind, parentId: string | null, name: string, color?: string) {
         const s = current();
         const clean = normalizeName(name);
-        if (!clean) throw new UserError('Escribe un nombre.');
+        if (!clean) throw new UserError('Enter a name.');
         const siblings = siblingsOf(s, kind, parentId);
-        if (isDuplicateName(siblings, clean)) throw new UserError(`Ya existe "${clean}" en este nivel.`);
+        if (isDuplicateName(siblings, clean)) throw new UserError(`"${clean}" already exists at this level.`);
         const t = nowIso();
         const base = { id: uuid(), name: clean, sortOrder: nextSortOrder(siblings), archived: false, createdAt: t, updatedAt: t };
         const op: Op =
@@ -202,9 +202,9 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
         const next = { ...item, ...patch, updatedAt: nowIso() };
         if (patch.name !== undefined) {
           next.name = normalizeName(patch.name);
-          if (!next.name) throw new UserError('Escribe un nombre.');
+          if (!next.name) throw new UserError('Enter a name.');
           if (isDuplicateName(siblingsOf(s, kind, parentOf(s, kind, id)), next.name, id))
-            throw new UserError(`Ya existe "${next.name}" en este nivel.`);
+            throw new UserError(`"${next.name}" already exists at this level.`);
         }
         await commit([{ type: 'put', store, value: next } as Op]);
       },
@@ -227,7 +227,7 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
       async saveGoal(goal: Goal, links: Omit<GoalLink, 'id' | 'goalId'>[]) {
         const s = current();
         const name = normalizeName(goal.name);
-        if (!name) throw new UserError('El objetivo necesita un nombre.');
+        if (!name) throw new UserError('The goal needs a name.');
         const old = s.goalLinks.filter((l) => l.goalId === goal.id);
         await commit([
           { type: 'put', store: 'goals', value: { ...goal, name, updatedAt: nowIso() } },
@@ -245,8 +245,8 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
       },
       async startTimer(draft: EntryDraft, mode: TimerMode, plannedSeconds?: number) {
         const s = current();
-        if (s.timer) throw new UserError('Ya hay un temporizador activo. Finalízalo antes de iniciar otro.');
-        if (!draft.categoryId) throw new UserError('Elige una categoría.');
+        if (s.timer) throw new UserError('A timer is already running. Finish it before starting another.');
+        if (!draft.categoryId) throw new UserError('Choose a category.');
         await commit([{ type: 'put', store: 'timer', value: createTimer(draft, mode, new Date(), localTimeZone(), plannedSeconds) }]);
       },
       async pauseTimer() {

@@ -51,14 +51,14 @@ export interface EntryValidationInput {
 
 export function validateEntry(input: EntryValidationInput): string[] {
   const errors: string[] = [];
-  if (!input.categoryId) errors.push('Elige una categoría.');
+  if (!input.categoryId) errors.push('Choose a category.');
   if (!Number.isFinite(input.durationSeconds) || input.durationSeconds <= 0)
-    errors.push('La duración debe ser mayor que 0.');
-  else if (input.durationSeconds > MAX_ENTRY_SECONDS) errors.push('Un registro no puede superar 24 h.');
+    errors.push('Duration must be greater than 0.');
+  else if (input.durationSeconds > MAX_ENTRY_SECONDS) errors.push('An entry can’t exceed 24 h.');
   const known = input.subactivities.map((s) => s.durationSeconds ?? 0);
-  if (known.some((v) => v < 0 || !Number.isFinite(v))) errors.push('Los tiempos de subactividad no pueden ser negativos.');
+  if (known.some((v) => v < 0 || !Number.isFinite(v))) errors.push('Subactivity times can’t be negative.');
   if (known.reduce((a, b) => a + b, 0) > input.durationSeconds)
-    errors.push('La suma de tiempos de subactividades supera la duración total.');
+    errors.push('Subactivity times add up to more than the total duration.');
   return errors;
 }
 
