@@ -152,7 +152,7 @@ export const SCHEMA_VERSION = 1;
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 'settings',
-  theme: 'system',
+  theme: 'light',
   defaultCalendarView: 'week',
   weekStartsOn: 1,
   pomodoroDurations: [25, 45, 60],

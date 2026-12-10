@@ -2,7 +2,7 @@ import { uuid } from './ids';
 import type { Activity, Category, Snapshot, Subactivity } from './types';
 import { DEFAULT_SETTINGS, SCHEMA_VERSION } from './types';
 
-export const SEED_VERSION = 4;
+export const SEED_VERSION = 5;
 
 /** Estructura inicial de categorías (configuración, no registros). */
 const TREE: [string, string, [string, string[]][]][] = [

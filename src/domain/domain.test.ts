@@ -142,7 +142,7 @@ test('migración v3 sobre datos en v2: añade Casita sin duplicar', async () => 
   const v2data = { ...s, settings: { ...s.settings, seedVersion: 2 }, categories: s.categories.filter((c) => c.name !== 'Casita' && c.name !== 'Conducir') };
   const out = applyOps(v2data, migrationOps(v2data));
   assert.equal(out.categories.filter((c) => c.name === 'Casita').length, 1);
-  assert.equal(out.settings.seedVersion, 4);
+  assert.equal(out.settings.seedVersion, 5);
   const conducir = out.categories.find((c) => c.name === 'Conducir')!;
   assert.ok(out.activities.some((a) => a.categoryId === conducir.id && a.name === 'Al trabajo'));
   assert.equal(out.categories.filter((c) => c.name === 'App RM').length, 1);
@@ -157,4 +157,13 @@ test('hitos: recuento y hitos de un registro', async () => {
   assert.deepEqual(milestoneCount(g), { done: 1, total: 2 });
   assert.deepEqual(milestonesOfEntry([g], 'e1').map((x) => x.milestone.id), ['m1']);
   assert.equal(milestonesOfEntry([g], 'otro').length, 0);
+});
+
+test('migración v5: tema del sistema pasa a claro; oscuro elegido se respeta', async () => {
+  const { migrationOps } = await import('../data/migrations');
+  const s = buildSeed();
+  const sys = { ...s, settings: { ...s.settings, seedVersion: 4, theme: 'system' as const } };
+  assert.equal(applyOps(sys, migrationOps(sys)).settings.theme, 'light');
+  const dark = { ...s, settings: { ...s.settings, seedVersion: 4, theme: 'dark' as const } };
+  assert.equal(applyOps(dark, migrationOps(dark)).settings.theme, 'dark');
 });

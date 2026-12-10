@@ -14,7 +14,9 @@ export function migrationOps(s: Snapshot, now = new Date().toISOString()): Op[] 
   if (version < 2) ops.push(...v2(s, now));
   if (version < 3) ops.push(...v3(s, now));
   if (version < 4) ops.push(...v4(s, now));
-  ops.push({ type: 'put', store: 'settings', value: { ...s.settings, seedVersion: SEED_VERSION } });
+  // v5: tema claro por defecto (antes seguía al sistema).
+  const theme = version < 5 && s.settings.theme === 'system' ? 'light' : s.settings.theme;
+  ops.push({ type: 'put', store: 'settings', value: { ...s.settings, theme, seedVersion: SEED_VERSION } });
   return ops;
 }
 
