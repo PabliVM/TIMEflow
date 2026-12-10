@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { StoreProvider, useStore } from '@/state/store';
 import { AnalysisView } from './analysis/AnalysisView';
 import { EntryDetail } from './entry/EntryDetail';
+import { GoalsView } from './goals/GoalsView';
 import { EntryForm } from './entry/EntryForm';
 import { SleepForm } from './entry/SleepForm';
 import { Icon } from './icons';
@@ -14,11 +15,12 @@ import { SettingsView } from './settings/SettingsView';
 import { TimerBar, TimerSheet } from './timer/Timer';
 import { UIProvider, useUI } from './ui-context';
 
-type Module = 'registro' | 'analisis' | 'configuracion';
+type Module = 'registro' | 'objetivos' | 'analisis' | 'configuracion';
 const NAV: { id: Module; label: string; icon: IconName }[] = [
-  { id: 'registro', label: 'Registro', icon: 'calendar' },
-  { id: 'analisis', label: 'Análisis', icon: 'chart' },
-  { id: 'configuracion', label: 'Configuración', icon: 'gear' },
+  { id: 'registro', label: 'My Time', icon: 'calendar' },
+  { id: 'objetivos', label: 'Targets', icon: 'target' },
+  { id: 'analisis', label: 'Insights', icon: 'chart' },
+  { id: 'configuracion', label: 'Settings', icon: 'gear' },
 ];
 
 const isModule = (h: string): h is Module => NAV.some((n) => n.id === h);
@@ -121,6 +123,7 @@ function Shell() {
           </p>
         )}
         {mod === 'registro' && <RegisterView />}
+        {mod === 'objetivos' && <GoalsView />}
         {mod === 'analisis' && <AnalysisView />}
         {mod === 'configuracion' && <SettingsView />}
       </main>
@@ -141,7 +144,7 @@ function Shell() {
           )}
         </div>
         <nav
-          className="pointer-events-auto grid grid-cols-3 border-t border-line bg-surface/95 backdrop-blur"
+          className="pointer-events-auto grid grid-cols-4 border-t border-line bg-surface/95 backdrop-blur"
           style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}
         >
           {NAV.map((n) => (

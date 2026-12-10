@@ -44,7 +44,7 @@ export function RegisterView() {
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <h1 className="flex-1 font-display text-2xl font-semibold tracking-tight">Registro</h1>
+          <h1 className="flex-1 font-display text-2xl font-semibold tracking-tight">My Time</h1>
           <IconButton icon="moon" label="Registrar sueño" onClick={() => ui.openSleepForm()} variant="secondary" />
           <Button icon="plus" variant="primary" className="hidden md:inline-flex" onClick={() => ui.openEntryForm({ date: view === 'week' && !isCurrent ? weekStart : cursor })}>
             Registrar

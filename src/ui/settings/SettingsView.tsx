@@ -8,14 +8,13 @@ import type { Activity, Category, Subactivity } from '@/domain/types';
 import { todayKey } from '@/domain/time';
 import { useStore, UserError } from '@/state/store';
 import type { NodeKind } from '@/state/store';
-import { GoalList } from '../analysis/GoalsTab';
 import { downloadFile } from '../hooks';
 import { Icon } from '../icons';
 import { Button, Card, Field, IconButton, Input, Segmented, Select, Sheet, cx } from '../primitives';
 import { useUI } from '../ui-context';
 import { SyncCard } from './SyncCard';
 
-type Tab = 'categories' | 'goals' | 'prefs' | 'data';
+type Tab = 'categories' | 'prefs' | 'data';
 type Node = Category | Activity | Subactivity;
 
 function EditNode({ kind, node, onClose }: { kind: NodeKind; node: Node; onClose: () => void }) {
@@ -297,13 +296,12 @@ export function SettingsView() {
   const [tab, setTab] = useState<Tab>('categories');
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Configuración</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight">Settings</h1>
       <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-        <Segmented value={tab} onChange={setTab} className="min-w-[24rem] md:max-w-xl"
-          options={[{ value: 'categories', label: 'Categorías' }, { value: 'goals', label: 'Objetivos' }, { value: 'prefs', label: 'Preferencias' }, { value: 'data', label: 'Datos' }]} />
+        <Segmented value={tab} onChange={setTab} className="min-w-[18rem] md:max-w-md"
+          options={[{ value: 'categories', label: 'Categorías' }, { value: 'prefs', label: 'Preferencias' }, { value: 'data', label: 'Datos' }]} />
       </div>
       {tab === 'categories' && <CategoriesTab />}
-      {tab === 'goals' && <GoalList includeArchived />}
       {tab === 'prefs' && <PrefsTab />}
       {tab === 'data' && <DataTab />}
     </div>

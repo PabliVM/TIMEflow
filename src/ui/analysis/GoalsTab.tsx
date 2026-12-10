@@ -20,7 +20,8 @@ import { Icon } from '../icons';
 function progressText(g: Goal, p: GoalProgress) {
   if (g.type === 'time') return `${formatDuration(p.seconds)} / ${formatDuration(g.targetValue ?? 0)}`;
   if (g.type === 'frequency') return `${p.count} / ${g.targetValue ?? 0} sesiones`;
-  return GOAL_STATUS_LABEL[g.status];
+  const h = milestoneCount(g);
+  return h.total ? `${h.done} / ${h.total} hitos` : GOAL_STATUS_LABEL[g.status];
 }
 
 const STATUS_CLS: Record<GoalStatus, string> = {
@@ -60,7 +61,12 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
   };
 
   return (
-    <Sheet open wide onClose={onClose} title={goal.name} footer={<Button icon="edit" variant="primary" className="flex-1" onClick={onEdit}>Editar objetivo</Button>}>
+    <Sheet open wide onClose={onClose} title={goal.name} footer={
+        <>
+          <Button icon="edit" className="flex-1" onClick={onEdit}>Editar</Button>
+          <Button icon="plus" variant="primary" className="flex-[2]" onClick={() => { onClose(); ui.openEntryForm({ goalId: goal.id }); }}>Registrar sesión</Button>
+        </>
+      }>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
           <StatusPill status={goal.status} />
@@ -156,22 +162,35 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
   );
 }
 
-export function GoalList({ includeArchived = false }: { includeArchived?: boolean }) {
+export type GoalFilter = 'active' | 'achieved' | 'archived' | 'all';
+
+const matchesFilter = (g: Goal, f: GoalFilter) =>
+  f === 'all' || (f === 'archived' ? g.archived : !g.archived && (f === 'achieved') === (g.status === 'achieved'));
+
+export function GoalList({ filter = 'active', showNew = true }: { filter?: GoalFilter; showNew?: boolean }) {
   const { snapshot, subsByEntry, lookup } = useStore();
   const [detail, setDetail] = useState<string | null>(null);
   const [edit, setEdit] = useState<string | null | undefined>(undefined);
-  const goals = snapshot.goals.filter((g) => includeArchived || !g.archived).sort((a, b) => Number(a.archived) - Number(b.archived) || a.createdAt.localeCompare(b.createdAt));
+  const goals = snapshot.goals.filter((g) => matchesFilter(g, filter)).sort((a, b) => Number(a.archived) - Number(b.archived) || a.createdAt.localeCompare(b.createdAt));
   const detailGoal = detail ? snapshot.goals.find((g) => g.id === detail) : undefined;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
-        <Button icon="plus" variant="primary" onClick={() => setEdit(null)}>Nuevo objetivo</Button>
-      </div>
+      {showNew && (
+        <div className="flex justify-end">
+          <Button icon="plus" variant="primary" onClick={() => setEdit(null)}>Nuevo objetivo</Button>
+        </div>
+      )}
       {!goals.length ? (
-        <Empty>Crea tu primer objetivo: tiempo (100 h de inglés), frecuencia (50 sesiones) o resultado (un muscle-up).</Empty>
+        <Empty>
+          {filter === 'achieved'
+            ? 'Aún no has conseguido ningún objetivo.'
+            : filter === 'archived'
+              ? 'No hay objetivos archivados.'
+              : 'Crea tu primer objetivo: tiempo (100 h de inglés), frecuencia (50 sesiones) o resultado (un muscle-up).'}
+        </Empty>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {goals.map((g) => {
             const p = goalProgress(g, snapshot.goalLinks.filter((l) => l.goalId === g.id), snapshot.entries, subsByEntry);
             return (
@@ -188,8 +207,12 @@ export function GoalList({ includeArchived = false }: { includeArchived?: boolea
                   </span>
                   <StatusPill status={g.status} />
                 </div>
-                {g.type !== 'result' && <ProgressBar ratio={p.ratio ?? 0} />}
-                {milestoneCount(g).total > 0 && (
+                {g.type !== 'result' ? (
+                  <ProgressBar ratio={p.ratio ?? 0} />
+                ) : (
+                  milestoneCount(g).total > 0 && <ProgressBar ratio={milestoneCount(g).done / milestoneCount(g).total} />
+                )}
+                {g.type !== 'result' && milestoneCount(g).total > 0 && (
                   <span className="flex items-center gap-1.5 text-xs text-muted">
                     <Icon name="target" size={14} /> {milestoneCount(g).done} / {milestoneCount(g).total} hitos
                   </span>
@@ -209,6 +232,3 @@ export function GoalList({ includeArchived = false }: { includeArchived?: boolea
   );
 }
 
-export function GoalsTab() {
-  return <GoalList />;
-}

@@ -42,7 +42,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
   const [dur, setDur] = useState(existing ? toClockInput(initMin) : '');
   const [start, setStart] = useState(existing?.startAt ? timeOfDay(existing.startAt) : '');
   const [end, setEnd] = useState(existing?.endAt ? timeOfDay(existing.endAt) : '');
-  const [goalId, setGoalId] = useState(existing?.goalId ?? '');
+  const [goalId, setGoalId] = useState(existing?.goalId ?? req.goalId ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);

@@ -9,6 +9,8 @@ export interface EntryFormRequest {
   entryId?: string;
   date?: ISODate;
   method?: 'duration' | 'range' | 'timer' | 'pomodoro';
+  /** Objetivo preseleccionado (desde la pantalla Objetivos). */
+  goalId?: string;
 }
 
 interface ConfirmOptions {

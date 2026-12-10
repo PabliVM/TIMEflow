@@ -12,10 +12,9 @@ import { useToday } from '../hooks';
 import { Icon } from '../icons';
 import { Button, Field, Input, Segmented, Select, cx } from '../primitives';
 import { DatabaseTab } from './DatabaseTab';
-import { GoalsTab } from './GoalsTab';
 import { StatsTab } from './StatsTab';
 
-type Tab = 'summary' | 'stats' | 'goals' | 'db';
+type Tab = 'summary' | 'stats' | 'db';
 
 export interface AnalysisData {
   filter: Filter;
@@ -160,7 +159,7 @@ export function AnalysisView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Análisis</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight">Insights</h1>
       <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         <Segmented
           value={tab}
@@ -168,31 +167,27 @@ export function AnalysisView() {
           options={[
             { value: 'summary', label: 'Resumen' },
             { value: 'stats', label: 'Estadísticas' },
-            { value: 'goals', label: 'Objetivos' },
             { value: 'db', label: 'Base de datos' },
           ]}
-          className="min-w-[26rem] md:max-w-xl"
+          className="min-w-[20rem] md:max-w-md"
         />
       </div>
-      {tab !== 'goals' && (
-        <Filters
-          preset={preset}
-          setPreset={setPreset}
-          filter={filter}
-          setFilter={setFilter}
-          onReset={() => {
-            setPresetState('month');
-            setFilter(periodRange('month', today, ws));
-          }}
-        />
-      )}
+      <Filters
+        preset={preset}
+        setPreset={setPreset}
+        filter={filter}
+        setFilter={setFilter}
+        onReset={() => {
+          setPresetState('month');
+          setFilter(periodRange('month', today, ws));
+        }}
+      />
       {tab === 'summary' && <SummaryTab data={data} />}
       {tab === 'stats' && <StatsTab data={data} />}
-      {tab === 'goals' && <GoalsTab />}
       {tab === 'db' && <DatabaseTab data={data} />}
-      {tab !== 'goals' && snapshot.entries.length === 0 && (
+      {snapshot.entries.length === 0 && (
         <p className="flex items-center gap-2 text-sm text-muted">
-          <Icon name="calendar" size={16} /> Aún no hay registros. Empieza desde Registro con el botón +.
+          <Icon name="calendar" size={16} /> Aún no hay registros. Empieza desde My Time con el botón +.
         </p>
       )}
     </div>
