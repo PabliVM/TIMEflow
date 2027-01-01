@@ -125,24 +125,26 @@ export function DayList({ entries }: { entries: TimeEntry[] }) {
               className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-left hover:bg-surface2"
             >
               {e.method === 'sleep' ? <SleepBar color={color} className="h-9 w-4" /> : <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />}
-              <span className="w-[5.5rem] shrink-0 text-xs tabular-nums text-muted">
-                {e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : 'No time'}
-              </span>
               <span className="min-w-0 flex-1">
-                {e.method === 'sleep' ? (
-                  <span className="block truncate text-sm font-semibold">
-                    Sleep ·{' '}
-                    <span className={SLEEP_TONE[rateSleep(e.durationSeconds, e.sleepQuality).label]}>{rateSleep(e.durationSeconds, e.sleepQuality).label}</span>
+                <span className="block truncate text-sm font-semibold">{e.method === 'sleep' ? 'Sleep' : displayLabel(e, subs, lookup, snapshot.goals)}</span>
+                {(() => {
+                  const range = e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : '';
+                  const extra = subs.length > 1 ? subs.map((x) => lookup.subactivity.get(x.subactivityId)?.name).join(' · ') : '';
+                  const line = [extra, range].filter(Boolean).join(' · ');
+                  return line ? <span className="block truncate text-xs tabular-nums text-muted">{line}</span> : null;
+                })()}
+              </span>
+              {e.method === 'sleep' ? (
+                <span className="flex shrink-0 flex-col items-end">
+                  <span className="font-mono text-sm font-semibold tabular-nums">{formatDuration(e.durationSeconds)}</span>
+                  <span className={cx('text-xs font-semibold', SLEEP_TONE[rateSleep(e.durationSeconds, e.sleepQuality).label])}>
+                    {rateSleep(e.durationSeconds, e.sleepQuality).label}
                     {e.sleepQuality ? <span className="font-normal text-muted"> · {e.sleepQuality}/5</span> : null}
                   </span>
-                ) : (
-                  <span className="block truncate text-sm font-semibold">{displayLabel(e, subs, lookup, snapshot.goals)}</span>
-                )}
-                {subs.length > 1 && (
-                  <span className="block truncate text-xs text-muted">{subs.map((s) => lookup.subactivity.get(s.subactivityId)?.name).join(' · ')}</span>
-                )}
-              </span>
-              <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{entryAmount(e, snapshot.goals)}</span>
+                </span>
+              ) : (
+                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{entryAmount(e, snapshot.goals)}</span>
+              )}
             </button>
           </li>
         );
