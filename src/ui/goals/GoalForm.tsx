@@ -303,19 +303,43 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
             </div>
           </details>
         )}
-        <MetricEditor
-          value={otherMetrics}
-          exclude={g.type === 'amount' ? [amountMetric.name] : []}
-          onChange={(others) => set({ metrics: g.type === 'amount' && primary ? [primary, ...others] : others })}
-        />
-        <KpiEditor value={g.kpis ?? []} metrics={g.type === 'amount' ? [{ id: primaryId, name: amountMetric.name, unit: amountMetric.unit }, ...otherMetrics] : (g.metrics ?? [])} onChange={(kpis) => set({ kpis })} />
-        <MilestoneEditor value={g.milestones ?? []} onChange={(milestones) => set({ milestones })} />
-        <label className="flex min-h-11 items-center gap-3 text-sm">
-          <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--accent))]" checked={g.showTenThousand} onChange={(e) => set({ showTenThousand: e.target.checked })} />
-          Show comparison with 10,000 hours
-        </label>
+        <Fold title={g.type === 'log' ? 'What do you count? · optional' : 'Track other numbers? · optional'} count={otherMetrics.length}>
+          <MetricEditor
+            value={otherMetrics}
+            exclude={g.type === 'amount' ? [amountMetric.name] : []}
+            onChange={(others) => set({ metrics: g.type === 'amount' && primary ? [primary, ...others] : others })}
+          />
+        </Fold>
+        <Fold title="Add KPIs? · optional" count={g.kpis?.length ?? 0}>
+          <KpiEditor value={g.kpis ?? []} metrics={g.type === 'amount' ? [{ id: primaryId, name: amountMetric.name, unit: amountMetric.unit }, ...otherMetrics] : (g.metrics ?? [])} onChange={(kpis) => set({ kpis })} />
+        </Fold>
+        <Fold title="Add milestones? · optional" count={g.milestones?.length ?? 0}>
+          <MilestoneEditor value={g.milestones ?? []} onChange={(milestones) => set({ milestones })} />
+        </Fold>
+        {g.type !== 'log' && (
+          <Fold title="More options" count={0}>
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--accent))]" checked={g.showTenThousand} onChange={(e) => set({ showTenThousand: e.target.checked })} />
+              Show comparison with 10,000 hours
+            </label>
+          </Fold>
+        )}
         {error && <p className="rounded-xl bg-danger/10 p-3 text-sm text-danger" role="alert">{error}</p>}
       </div>
     </Sheet>
+  );
+}
+
+/** Sección plegada: cerrada salvo que ya tenga algo dentro. */
+function Fold({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  return (
+    <details open={count > 0 || undefined} className="group rounded-xl border border-line">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold">
+        <span className="flex-1">{title}</span>
+        {count > 0 && <span className="rounded-full bg-surface2 px-2 text-xs tabular-nums text-muted">{count}</span>}
+        <Icon name="down" size={16} className="text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-line p-3">{children}</div>
+    </details>
   );
 }

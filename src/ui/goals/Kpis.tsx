@@ -35,7 +35,6 @@ export function KpiEditor({ value, metrics, onChange }: { value: GoalKpi[]; metr
   const patch = (id: string, p: Partial<GoalKpi>) => onChange(value.map((k) => (k.id === id ? { ...k, ...p } : k)));
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted">KPIs · optional</span>
       <p className="text-xs text-muted">Numbers to keep an eye on, e.g. pages per day or days per week. You’ll see them here and in Insights.</p>
       {value.map((k) => (
         <div key={k.id} className="flex flex-col gap-2 rounded-xl border border-line p-2.5">

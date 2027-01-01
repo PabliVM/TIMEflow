@@ -41,7 +41,6 @@ export function MilestoneEditor({ value, onChange }: { value: Milestone[]; onCha
   const patch = (id: string, p: Partial<Milestone>) => onChange(value.map((m) => (m.id === id ? { ...m, ...p } : m)));
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted">Milestones · optional</span>
       <p className="text-xs text-muted">Intermediate steps towards the goal. Mark them here or when logging a session.</p>
       {value.map((m) => (
         <div key={m.id} className="flex items-center gap-2">

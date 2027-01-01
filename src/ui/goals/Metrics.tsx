@@ -32,7 +32,6 @@ export function MetricEditor({ value, onChange, exclude = [] }: { value: GoalMet
   const unused = PRESETS.filter((p) => !taken.has(p.name.toLowerCase()));
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted">What else do you track? · optional</span>
       <p className="text-xs text-muted">Besides time, log amounts for this goal on each entry, like pages read or words learned.</p>
       {value.map((m) => (
         <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_auto] items-center gap-2">

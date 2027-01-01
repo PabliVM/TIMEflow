@@ -235,7 +235,12 @@ export function GoalPlanCard({ goal, onClose }: { goal: Goal; onClose: () => voi
 
         {!draft && (
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted">A few questions for your plan</span>
+            <details open={!!goal.planPrefs?.daysPerWeek || undefined} className="group rounded-xl border border-line">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold">
+              <span className="flex-1">{goal.plan ? 'Rebuild my plan' : 'Build a plan for this goal'}</span>
+              <Icon name="down" size={16} className="text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="flex flex-col gap-3 border-t border-line p-3">
             <Ask label="How many days a week can you do it?">
               {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                 <Pick key={n} on={prefs.daysPerWeek === n} onClick={() => setPrefs({ ...prefs, daysPerWeek: n })}>{n}</Pick>
@@ -273,6 +278,8 @@ export function GoalPlanCard({ goal, onClose }: { goal: Goal; onClose: () => voi
             <Button icon="target" variant={goal.plan ? 'secondary' : 'primary'} onClick={generate} disabled={busy}>
               {busy ? 'Planning… (up to a minute)' : goal.plan ? 'Rebuild plan with AI' : 'Build my plan with AI'}
             </Button>
+            </div>
+            </details>
             {!goal.targetDate && <p className="text-xs text-muted">Tip: set a target date on the goal for a week-by-week pace.</p>}
           </div>
         )}
