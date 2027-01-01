@@ -23,14 +23,16 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
         archived: false, showTenThousand: false, createdAt: nowIso(), updatedAt: nowIso(),
       },
   );
-  const [links, setLinks] = useState<{ activityId?: string; subactivityId?: string }[]>(() => snapshot.goalLinks.filter((l) => l.goalId === goalId).map(({ activityId, subactivityId }) => ({ activityId, subactivityId })));
+  const [links, setLinks] = useState<{ categoryId?: string; activityId?: string; subactivityId?: string }[]>(() =>
+    snapshot.goalLinks.filter((l) => l.goalId === goalId).map(({ categoryId, activityId, subactivityId }) => ({ categoryId, activityId, subactivityId })),
+  );
   const [error, setError] = useState('');
   const set = (p: Partial<Goal>) => setG((x) => ({ ...x, ...p }));
 
   const cats = snapshot.categories.filter((c) => !c.archived && (!g.categoryId || c.id === g.categoryId)).sort(bySort);
-  const has = (k: 'activityId' | 'subactivityId', id: string) => links.some((l) => l[k] === id);
-  const toggle = (k: 'activityId' | 'subactivityId', id: string) =>
-    setLinks(has(k, id) ? links.filter((l) => l[k] !== id) : [...links, k === 'activityId' ? { activityId: id } : { subactivityId: id }]);
+  type LinkKey = 'categoryId' | 'activityId' | 'subactivityId';
+  const has = (k: LinkKey, id: string) => links.some((l) => l[k] === id);
+  const toggle = (k: LinkKey, id: string) => setLinks(has(k, id) ? links.filter((l) => l[k] !== id) : [...links, { [k]: id }]);
 
   // Medida principal de los objetivos "amount" (p. ej. 600 páginas).
   const primary = g.metrics?.find((m) => m.id === g.primaryMetricId);
@@ -169,11 +171,20 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
         </Field>
         <div className="flex flex-col gap-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-muted">Linked activities</span>
-          <p className="text-xs text-muted">Activity: counts the entry’s full duration. Subactivity: counts frequency and only its known individual time. An entry never counts twice.</p>
+          <p className="text-xs text-muted">Category or activity: counts the entry’s full duration. Subactivity: counts frequency and only its known individual time. An entry never counts twice.</p>
           <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-xl border border-line p-3">
             {cats.map((c) => (
               <div key={c.id} className="flex flex-col gap-1.5">
-                <span className="flex items-center gap-2 text-sm font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.name}</span>
+                {snapshot.activities.some((a) => a.categoryId === c.id && !a.archived) ? (
+                  <span className="flex items-center gap-2 text-sm font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.name}</span>
+                ) : (
+                  // Sin actividades: se vincula la categoría entera.
+                  <label className="flex min-h-9 items-center gap-2 text-sm font-semibold">
+                    <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={has('categoryId', c.id)} onChange={() => toggle('categoryId', c.id)} />
+                    <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
+                    {c.name}
+                  </label>
+                )}
                 {snapshot.activities.filter((a) => a.categoryId === c.id && !a.archived).sort(bySort).map((a) => (
                   <div key={a.id} className="ml-3 flex flex-col gap-1">
                     <label className="flex min-h-9 items-center gap-2 text-sm">

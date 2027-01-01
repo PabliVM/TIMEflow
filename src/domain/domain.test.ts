@@ -238,3 +238,11 @@ test('objetivo amount: progreso, lo que falta y ritmo diario', async () => {
   assert.ok(Math.abs(pace.perDayNeeded - 50) < 1e-9); // 500 páginas en 10 días (1–10 ene)
   assert.equal(formatPaceValue(pace.perDayNeeded, pace), '50 pages');
 });
+
+test('vincular una categoría entera cuenta sus registros aunque no tenga actividades', async () => {
+  const { goalContribution } = await import('./goals');
+  const g: Goal = { id: 'g', name: 'Spanish reading', description: '', type: 'log', startDate: '2026-01-01', status: 'in_progress', archived: false, showTenThousand: false, createdAt: T, updatedAt: T };
+  const links = [{ id: 'l', goalId: 'g', categoryId: 'lect' }];
+  assert.deepEqual(goalContribution(g, links, entry({ categoryId: 'lect', durationSeconds: 1200 }), []), { matched: true, seconds: 1200 });
+  assert.equal(goalContribution(g, links, entry({ categoryId: 'otra' }), []).matched, false);
+});

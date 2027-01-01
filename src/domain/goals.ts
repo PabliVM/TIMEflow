@@ -26,6 +26,8 @@ export function goalContribution(goal: Goal, links: GoalLink[], entry: TimeEntry
       }
     } else if (l.activityId && entry.activityId === l.activityId) {
       matched = full = true;
+    } else if (l.categoryId && !l.activityId && entry.categoryId === l.categoryId) {
+      matched = full = true;
     }
   }
   if (!matched) return { matched: false, seconds: 0 };

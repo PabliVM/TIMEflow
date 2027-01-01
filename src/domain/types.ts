@@ -153,6 +153,8 @@ export interface GoalPlan {
 export interface GoalLink {
   id: ID;
   goalId: ID;
+  /** Categoría completa (cuenta todo lo registrado en ella). */
+  categoryId?: ID;
   activityId?: ID;
   subactivityId?: ID;
 }
