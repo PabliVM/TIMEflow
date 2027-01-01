@@ -62,7 +62,10 @@ export function goalProgress(
     if (!c.matched) continue;
     allTimeSeconds += c.seconds;
     if (e.date < goal.startDate) continue;
-    const a = metricId && e.goalId === goal.id ? (e.measures?.[metricId] ?? 0) : 0;
+    // Cantidad: la del propio objetivo o, si viene de un track vinculado, su única medida (p. ej. reps).
+    const fromChild = metricId && e.goalId !== goal.id && links.some((l) => l.childGoalId && l.childGoalId === e.goalId);
+    const childVals = fromChild ? Object.values(e.measures ?? {}) : [];
+    const a = metricId && e.goalId === goal.id ? (e.measures?.[metricId] ?? 0) : childVals.length === 1 ? childVals[0] : 0;
     seconds += c.seconds;
     count += 1;
     amount += a;

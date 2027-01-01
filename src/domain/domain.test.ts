@@ -302,3 +302,16 @@ test('valoración del sueño: la calidad se ajusta por horas', async () => {
   assert.equal(rateSleep(8 * 3600, 4).level, 4);
   assert.equal(rateSleep(10 * 3600, 5).level, 5);
 });
+
+test('objetivo Amount que incluye un track: cuenta sus cantidades', async () => {
+  const { goalProgress } = await import('./goals');
+  const target: Goal = {
+    id: 't', name: '1000 muscle-ups', description: '', type: 'amount', targetValue: 1000, startDate: '2026-12-01', status: 'in_progress', archived: false, showTenThousand: false,
+    createdAt: T, updatedAt: T, primaryMetricId: 'm', metrics: [{ id: 'm', name: 'Muscle-ups', unit: 'reps', target: 1000 }],
+  };
+  const links = [{ id: 'l', goalId: 't', childGoalId: 'tr' }];
+  const es = [entry({ id: 'a', date: '2026-12-02', goalId: 'tr', durationSeconds: 0, measures: { x: 100 } }), entry({ id: 'b', date: '2026-12-03', goalId: 'tr', durationSeconds: 600, measures: { x: 50 } })];
+  const p = goalProgress(target, links, es, new Map());
+  assert.equal(p.amount, 150);
+  assert.equal(p.seconds, 600);
+});

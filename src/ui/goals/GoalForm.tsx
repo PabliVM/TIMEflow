@@ -32,7 +32,8 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
   const set = (p: Partial<Goal>) => setG((x) => ({ ...x, ...p }));
 
   const cats = snapshot.categories.filter((c) => !c.archived && (!g.categoryId || c.id === g.categoryId)).sort(bySort);
-  type LinkKey = 'categoryId' | 'activityId' | 'subactivityId';
+  type LinkKey = 'categoryId' | 'activityId' | 'subactivityId' | 'childGoalId';
+  const tracks = snapshot.goals.filter((x) => x.type === 'log' && !x.archived && x.id !== g.id);
   const has = (k: LinkKey, id: string) => links.some((l) => l[k] === id);
   const toggle = (k: LinkKey, id: string) => setLinks(has(k, id) ? links.filter((l) => l[k] !== id) : [...links, { [k]: id }]);
 
@@ -67,7 +68,9 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
         metrics = [main, ...metrics.filter((m) => m.id !== primaryMetricId && m.name.toLowerCase() !== main.name.toLowerCase())];
       }
       const numeric = g.type === 'time' || g.type === 'frequency' || g.type === 'amount';
-      await saveGoal({ ...g, completedAt, milestones, metrics, primaryMetricId, targetValue: numeric ? g.targetValue : undefined }, links);
+      const childIds = new Set(links.map((l) => l.childGoalId).filter(Boolean));
+      const firstTrackDay = snapshot.entries.filter((e) => e.goalId && childIds.has(e.goalId)).reduce((m, e) => (e.date < m ? e.date : m), g.startDate);
+      await saveGoal({ ...g, startDate: firstTrackDay, completedAt, milestones, metrics, primaryMetricId, targetValue: numeric ? g.targetValue : undefined }, links);
       if (g.type === 'log') await setGoalParent(g.id, parentId || null);
       ui.toast('Goal saved');
       onSaved?.(g.id);
@@ -232,6 +235,25 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
               <Icon name="down" size={16} className="text-muted transition-transform group-open:rotate-180" />
             </summary>
             <div className="flex flex-col gap-4 border-t border-line p-3">
+              {tracks.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted">Include your tracks</span>
+                  <p className="text-xs text-muted">Everything already logged in them counts too, from their first day.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {tracks.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        aria-pressed={has('childGoalId', t.id)}
+                        onClick={() => toggle('childGoalId', t.id)}
+                        className={cx('min-h-10 rounded-full border px-3.5 text-sm font-semibold', has('childGoalId', t.id) ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface')}
+                      >
+                        {t.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <Field label="Count all time in a category · optional" hint="With no linked activities, every entry in this category counts toward the goal.">
                 {(id) => (
                   <Select id={id} value={g.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value || undefined })}>

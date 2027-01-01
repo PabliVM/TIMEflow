@@ -30,6 +30,8 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   const [amount, setAmount] = useState('');
   const [unit, setUnit] = useState('');
   const [notes, setNotes] = useState('');
+  const [targetId, setTargetId] = useState('');
+  const targets = snapshot.goals.filter((g) => g.type !== 'log' && !g.archived && g.status !== 'achieved');
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -90,6 +92,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         updatedAt: t,
       };
       await store.saveEntry(entry, subactivityId ? [{ subactivityId }] : []);
+      if (targetId) await store.setGoalParent(track.id, targetId);
       ui.toast('Logged');
       onClose();
     } catch (e) {
@@ -151,6 +154,23 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
             <Input id={id} inputMode="numeric" autoComplete="off" placeholder="0:00" value={dur} onChange={(e) => setDur(maskClockInput(e.target.value))} className="max-w-[10rem] text-center font-mono text-xl tabular-nums sm:text-xl" />
           )}
         </Field>
+        <details className="group rounded-xl border border-line">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-muted">
+            <span className="flex-1">Part of a target · optional</span>
+            <Icon name="down" size={16} className="transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="flex flex-col gap-3 border-t border-line p-3">
+            <Field label="Counts toward" hint="What you log here also counts for that target.">
+              {(id) => (
+                <select id={id} value={targetId} onChange={(e) => setTargetId(e.target.value)} className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm">
+                  <option value="">None</option>
+                  {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              )}
+            </Field>
+            <p className="text-xs text-muted">Want a target for it? Create it in the Targets tab and include this track: everything you logged before counts.</p>
+          </div>
+        </details>
         <details className="group rounded-xl border border-line">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-muted">
             <span className="flex-1">Start, end and note · optional</span>
