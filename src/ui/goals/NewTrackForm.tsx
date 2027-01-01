@@ -33,8 +33,16 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const cats = snapshot.categories.filter((c) => !c.archived).sort(bySort);
-  const acts = snapshot.activities.filter((a) => a.categoryId === categoryId && !a.archived).sort(bySort);
-  const subs = snapshot.subactivities.filter((s) => s.activityId === activityId && !s.archived).sort(bySort);
+  // Un solo desplegable: categoría, actividad o subactividad.
+  const pick = subactivityId ? `s:${subactivityId}` : activityId ? `a:${activityId}` : categoryId ? `c:${categoryId}` : '';
+  const choose = (v: string) => {
+    const [k, id] = v.split(':');
+    const sub = k === 's' ? snapshot.subactivities.find((x) => x.id === id) : undefined;
+    const act = k === 'a' ? snapshot.activities.find((x) => x.id === id) : sub ? snapshot.activities.find((x) => x.id === sub.activityId) : undefined;
+    setSubactivityId(sub?.id ?? '');
+    setActivityId(act?.id ?? '');
+    setCategoryId(k === 'c' ? id : (act?.categoryId ?? ''));
+  };
   const name =
     (subactivityId && snapshot.subactivities.find((s) => s.id === subactivityId)?.name) ||
     (activityId && snapshot.activities.find((a) => a.id === activityId)?.name) ||
@@ -112,49 +120,46 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
     >
       <div className="flex flex-col gap-5">
         <p className="text-sm text-muted">Something you did, with no goal behind it: a run, 300 squats… Next time it’s one tap away.</p>
-        <Field label="Category">
+        <Field label="What did you do?">
           {(id) => (
-            <Select id={id} value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setActivityId(''); setSubactivityId(''); }}>
+            <Select id={id} value={pick} onChange={(e) => choose(e.target.value)}>
               <option value="">Choose…</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {cats.map((c) => (
+                <optgroup key={c.id} label={c.name}>
+                  <option value={`c:${c.id}`}>{c.name}</option>
+                  {snapshot.activities.filter((a) => a.categoryId === c.id && !a.archived).sort(bySort).flatMap((a) => [
+                    <option key={a.id} value={`a:${a.id}`}>{a.name}</option>,
+                    ...snapshot.subactivities.filter((x) => x.activityId === a.id && !x.archived).sort(bySort).map((x) => (
+                      <option key={x.id} value={`s:${x.id}`}>{`${a.name} › ${x.name}`}</option>
+                    )),
+                  ])}
+                </optgroup>
+              ))}
             </Select>
           )}
         </Field>
-        {acts.length > 0 && (
-          <Field label="Activity · optional">
-            {(id) => (
-              <Select id={id} value={activityId} onChange={(e) => { setActivityId(e.target.value); setSubactivityId(''); }}>
-                <option value="">None</option>
-                {acts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </Select>
-            )}
-          </Field>
-        )}
-        {subs.length > 0 && (
-          <Field label="Subactivity · optional">
-            {(id) => (
-              <Select id={id} value={subactivityId} onChange={(e) => setSubactivityId(e.target.value)}>
-                <option value="">None</option>
-                {subs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </Select>
-            )}
-          </Field>
-        )}
         <Field label="Day">{(id) => <Input id={id} type="date" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />}</Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="How much · optional">{(id) => <Input id={id} type="number" min={0} inputMode="decimal" placeholder="300" value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
           <Field label="Unit">{(id) => <Input id={id} placeholder="squats, km…" value={unit} onChange={(e) => setUnit(e.target.value)} />}</Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Start · optional">{(id) => <Input id={id} type="time" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
-          <Field label="End · optional">{(id) => <Input id={id} type="time" value={end} onChange={(e) => setEnd(e.target.value)} />}</Field>
         </div>
         <Field label="Time · optional" hint={parsed ? `= ${formatDuration(parsed)}` : range ? `= ${formatDuration(range.seconds)} (from start–end)` : 'H:MM · e.g. 30 → 0:30'}>
           {(id) => (
             <Input id={id} inputMode="numeric" autoComplete="off" placeholder="0:00" value={dur} onChange={(e) => setDur(maskClockInput(e.target.value))} className="max-w-[10rem] text-center font-mono text-xl tabular-nums sm:text-xl" />
           )}
         </Field>
-        <Field label="Note · optional">{(id) => <Textarea id={id} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
+        <details className="group rounded-xl border border-line">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-muted">
+            <span className="flex-1">Start, end and note · optional</span>
+          </summary>
+          <div className="flex flex-col gap-4 border-t border-line p-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Start · optional">{(id) => <Input id={id} type="time" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
+              <Field label="End · optional">{(id) => <Input id={id} type="time" value={end} onChange={(e) => setEnd(e.target.value)} />}</Field>
+            </div>
+            <Field label="Note · optional">{(id) => <Textarea id={id} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
+          </div>
+        </details>
         {errors.length > 0 && (
           <div role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
             {errors.map((e) => <p key={e}>{e}</p>)}
