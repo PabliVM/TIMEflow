@@ -1,10 +1,10 @@
 'use client';
 
 import { sortDayEntries } from '@/domain/entries';
-import { formatDuration, formatTime } from '@/domain/format';
+import { formatDuration, formatTime, plural } from '@/domain/format';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
 import type { Lookup } from '@/domain/hierarchy';
-import { measuresText } from '@/domain/goals';
+import { formatAmount, measuresText } from '@/domain/goals';
 import { rateSleep, SLEEP_TONE } from '@/domain/sleep';
 import type { EntrySubactivity, Goal, TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
@@ -76,9 +76,33 @@ export function EntryChip({ entry }: { entry: TimeEntry }) {
 }
 
 export function CategorySummary({ entries, title, compact }: { entries: TimeEntry[]; title?: string; compact?: boolean }) {
-  const { lookup } = useStore();
+  const { lookup, snapshot } = useStore();
   const totals = new Map<string, number>();
-  for (const e of entries) totals.set(e.categoryId, (totals.get(e.categoryId) ?? 0) + e.durationSeconds);
+  // Además del tiempo: cantidades (páginas, reps…) por unidad y veces sin tiempo ni cantidad.
+  const amounts = new Map<string, Map<string, number>>();
+  const times = new Map<string, number>();
+  const goalsById = new Map(snapshot.goals.map((g) => [g.id, g]));
+  for (const e of entries) {
+    totals.set(e.categoryId, (totals.get(e.categoryId) ?? 0) + e.durationSeconds);
+    const g = e.goalId ? goalsById.get(e.goalId) : undefined;
+    const ms = e.measures ? Object.entries(e.measures).filter(([, v]) => v > 0) : [];
+    if (g && ms.length) {
+      const byUnit = amounts.get(e.categoryId) ?? new Map<string, number>();
+      for (const [id, v] of ms) {
+        const unit = g.metrics?.find((m) => m.id === id)?.unit;
+        if (unit) byUnit.set(unit, (byUnit.get(unit) ?? 0) + v);
+      }
+      amounts.set(e.categoryId, byUnit);
+    } else if (!e.durationSeconds) times.set(e.categoryId, (times.get(e.categoryId) ?? 0) + 1);
+  }
+  const rowText = (id: string, secs: number) =>
+    [
+      secs ? formatDuration(secs) : '',
+      ...[...(amounts.get(id) ?? [])].map(([u, v]) => `${formatAmount(v)} ${u}`),
+      times.get(id) ? plural(times.get(id)!, 'time') : '',
+    ]
+      .filter(Boolean)
+      .join(' · ') || formatDuration(0);
   const rows = [...totals].sort((a, b) => b[1] - a[1]);
   const total = rows.reduce((a, [, s]) => a + s, 0);
   return (
@@ -97,7 +121,7 @@ export function CategorySummary({ entries, title, compact }: { entries: TimeEntr
             <li key={id} className="flex items-center gap-2 text-sm">
               <Dot color={categoryColor(lookup, id)} />
               <span className="min-w-0 flex-1 truncate">{lookup.category.get(id)?.name ?? '—'}</span>
-              <span className="shrink-0 tabular-nums">{formatDuration(s)}</span>
+              <span className="shrink-0 tabular-nums">{rowText(id, s)}</span>
             </li>
           ))}
         </ul>
