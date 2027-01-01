@@ -83,7 +83,7 @@ export function goalProgress(
 export const TEN_THOUSAND_HOURS = 10000 * 3600;
 
 export const GOAL_STATUS_LABEL = { pending: 'Pending', in_progress: 'In progress', achieved: 'Achieved' } as const;
-export const GOAL_TYPE_LABEL = { time: 'Time', frequency: 'Sessions', result: 'Outcome', log: 'Just track', amount: 'Amount' } as const;
+export const GOAL_TYPE_LABEL = { time: 'Time', frequency: 'Sessions', result: 'Outcome', log: 'Track', amount: 'Amount' } as const;
 
 /** Objetivos con meta numérica (tiempo o sesiones). */
 export const hasNumericTarget = (g: Goal) => g.type === 'time' || g.type === 'frequency' || g.type === 'amount';

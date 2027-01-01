@@ -125,7 +125,7 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
             ['time', 'Time'],
             ['frequency', 'Sessions'],
             ['result', 'Outcome'],
-            ['log', 'Just track'],
+            ['log', 'Track'],
           ] as [GoalType, string][]).map(([type, label]) => (
             <button
               key={type}

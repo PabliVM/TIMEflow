@@ -7,12 +7,13 @@ import type { IconName } from './icons';
 import { cx } from './primitives';
 import { useUI } from './ui-context';
 
-/** Botón "New": Target (despliega objetivos), Just track (tracks y New track) y Log time. Los objetivos se crean en la pestaña Targets. */
+/** Botón "New": Target (objetivos activos) y Track (tracks y New track). Los objetivos se crean en la pestaña Targets. */
 export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
   const ui = useUI();
   const { snapshot, lookup } = useStore();
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<'targets' | 'tracks' | null>(null);
+  const [query, setQuery] = useState('');
   // Objetivos activos, los usados más recientemente primero.
   const lastUse = new Map<string, string>();
   for (const e of snapshot.entries) if (e.goalId && (lastUse.get(e.goalId) ?? '') < e.date) lastUse.set(e.goalId, e.date);
@@ -35,8 +36,8 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
   }, [open]);
 
   const groups: { key: 'targets' | 'tracks'; label: string; hint: string; icon: IconName; goals: typeof active }[] = [
-    { key: 'targets', label: 'Target', hint: 'Log for one of your targets', icon: 'target', goals: active.filter((g) => g.type !== 'log') },
-    { key: 'tracks', label: 'Just track', hint: 'Count something, or start a new track', icon: 'flame', goals: active.filter((g) => g.type === 'log') },
+    { key: 'targets', label: 'Target', hint: 'Log for one of your active targets', icon: 'target', goals: active.filter((g) => g.type !== 'log') },
+    { key: 'tracks', label: 'Track', hint: 'Count something, or start a new track', icon: 'flame', goals: active.filter((g) => g.type === 'log') },
   ];
 
   return (
@@ -77,7 +78,10 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
                 type="button"
                 role="menuitem"
                 aria-expanded={section === grp.key}
-                onClick={() => setSection(section === grp.key ? null : grp.key)}
+                onClick={() => {
+                  setSection(section === grp.key ? null : grp.key);
+                  setQuery('');
+                }}
                 className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-surface2"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
@@ -91,7 +95,16 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
               </button>
               {section === grp.key && (
                 <div className="mb-1 ml-6 flex flex-col border-l border-line pl-2">
-                  {grp.goals.map((g) => {
+                  {grp.goals.length > 6 && (
+                    <input
+                      aria-label={`Search ${grp.label.toLowerCase()}s`}
+                      placeholder="Search…"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      className="mx-1 my-1 min-h-10 rounded-lg border border-line bg-surface2 px-3 text-sm outline-none focus:border-accent"
+                    />
+                  )}
+                  {grp.goals.filter((g) => !query.trim() || g.name.toLowerCase().includes(query.trim().toLowerCase())).map((g) => {
                     const cat = g.logCategoryId ?? g.categoryId;
                     return (
                       <button
@@ -129,23 +142,6 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
               )}
             </div>
           ))}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              ui.openEntryForm({});
-            }}
-            className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-surface2"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-              <Icon name="timer" size={18} />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold">Log time</span>
-              <span className="block truncate text-xs text-muted">Duration, time range or timer</span>
-            </span>
-          </button>
         </div>
       )}
     </div>
