@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDate, formatDayLong, formatDuration, formatPercent, plural } from '@/domain/format';
-import { GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, milestoneCount, TEN_THOUSAND_HOURS } from '@/domain/goals';
+import { formatAmount, GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, milestoneCount, primaryMetric, TEN_THOUSAND_HOURS } from '@/domain/goals';
 import type { GoalProgress } from '@/domain/goals';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
 import { uuid } from '@/domain/ids';
@@ -23,6 +23,10 @@ import { Icon } from '../icons';
 function progressText(g: Goal, p: GoalProgress) {
   if (g.type === 'time') return `${formatDuration(p.seconds)} / ${formatDuration(g.targetValue ?? 0)}`;
   if (g.type === 'frequency') return `${p.count} / ${plural(g.targetValue ?? 0, 'session')}`;
+  if (g.type === 'amount') {
+    const unit = primaryMetric(g)?.unit ?? '';
+    return `${formatAmount(p.amount)} / ${formatAmount(g.targetValue ?? 0)} ${unit}`.trim();
+  }
   if (g.type === 'log') return `${plural(p.byDate.size, 'day')} · ${formatDuration(p.seconds)}`;
   const h = milestoneCount(g);
   return h.total ? `${h.done} / ${plural(h.total, 'milestone')}` : GOAL_STATUS_LABEL[g.status];
@@ -94,6 +98,11 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
               <span className="text-sm text-muted">{progressText(goal, p)}</span>
             </div>
             <ProgressBar ratio={p.ratio ?? 0} />
+            {goal.type === 'amount' && (
+              <p className="text-sm font-semibold">
+                {formatAmount(Math.max(0, (goal.targetValue ?? 0) - p.amount))} {primaryMetric(goal)?.unit} left
+              </p>
+            )}
           </div>
         )}
 

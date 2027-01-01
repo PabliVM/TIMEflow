@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { requestPlan } from '@/data/planner';
 import { formatDate, formatDuration, plural } from '@/domain/format';
 import { goalProgress } from '@/domain/goals';
-import { goalPace, planWeeklyMinutes } from '@/domain/plan';
+import { formatPaceValue, goalPace, planWeeklyMinutes } from '@/domain/plan';
 import type { PlanResponse } from '@/domain/plan';
 import { uuid } from '@/domain/ids';
 import { nowIso } from '@/domain/time';
@@ -24,7 +24,6 @@ export function PacePill({ onTrack }: { onTrack: boolean }) {
   );
 }
 
-const fmtPace = (v: number, unit: 'seconds' | 'sessions') => (unit === 'seconds' ? formatDuration(v) : plural(Math.ceil(v), 'session'));
 
 /** Ritmo necesario vs. hecho esta semana (objetivos de tiempo o frecuencia con fecha). */
 export function PaceSummary({ goal }: { goal: Goal }) {
@@ -39,10 +38,11 @@ export function PaceSummary({ goal }: { goal: Goal }) {
         <PacePill onTrack={pace.onTrack} />
       </div>
       <p className="tabular-nums">
-        {fmtPace(pace.doneThisWeek, pace.unit)} done of <strong>{fmtPace(pace.perWeekNeeded, pace.unit)}</strong> needed per week
+        {formatPaceValue(pace.doneThisWeek, pace)} done of <strong>{formatPaceValue(pace.perWeekNeeded, pace)}</strong> needed per week
+        {pace.unit === 'amount' && <span className="text-muted"> · ≈ {formatPaceValue(pace.perDayNeeded, pace)} a day</span>}
       </p>
       <p className="text-xs text-muted">
-        {fmtPace(pace.remaining, pace.unit)} left · {plural(Math.max(1, Math.round(pace.weeksLeft)), 'week')} to go
+        {formatPaceValue(pace.remaining, pace)} left · {plural(Math.max(1, Math.round(pace.weeksLeft)), 'week')} to go
       </p>
     </div>
   );

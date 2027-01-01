@@ -61,7 +61,7 @@ export interface EntrySubactivity {
 }
 
 /** log: sin meta ni mínimo, solo ir registrando lo que se hace cada día. */
-export type GoalType = 'time' | 'frequency' | 'result' | 'log';
+export type GoalType = 'time' | 'frequency' | 'result' | 'log' | 'amount';
 export type GoalStatus = 'pending' | 'in_progress' | 'achieved';
 
 export interface Goal extends Base {
@@ -83,6 +83,8 @@ export interface Goal extends Base {
   plan?: GoalPlan;
   week?: WeekPlan;
   metrics?: GoalMetric[];
+  /** Objetivos "amount": la medida cuya suma se compara con targetValue (p. ej. 600 páginas). */
+  primaryMetricId?: ID;
   /** Semana anterior (para darle contexto a la siguiente). */
   lastWeek?: WeekPlan;
 }

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { requestWeek } from '@/data/planner';
 import { formatDuration } from '@/domain/format';
 import { goalContribution } from '@/domain/goals';
-import { goalPace } from '@/domain/plan';
+import { formatPaceValue, goalPace } from '@/domain/plan';
 import { uuid } from '@/domain/ids';
 import { addDays, nowIso, startOfWeek } from '@/domain/time';
 import type { Goal, WeekPlan } from '@/domain/types';
@@ -45,7 +45,6 @@ export function WeekSection({ goal, onLog }: { goal: Goal; onLog: (activityId?: 
           minutes: Math.round(e.durationSeconds / 60),
         }));
       const pace = goalPace(goal, links, snapshot.entries, subsByEntry, today, ws);
-      const fmt = (v: number) => (pace?.unit === 'seconds' ? formatDuration(v) : `${Math.ceil(v)} sessions`);
       const res = await requestWeek({
         today,
         weekStart,
@@ -61,7 +60,7 @@ export function WeekSection({ goal, onLog }: { goal: Goal; onLog: (activityId?: 
           pendingMilestones: (goal.milestones ?? []).filter((m) => !m.achievedAt).map((m) => ({ name: m.name, targetDate: m.targetDate })),
         },
         routine: (goal.plan?.routine ?? []).map((r) => ({ title: r.title, timesPerWeek: r.timesPerWeek, minutes: r.minutes, activityId: r.activityId })),
-        pace: pace ? { neededPerWeek: fmt(pace.perWeekNeeded), doneThisWeek: fmt(pace.doneThisWeek) } : null,
+        pace: pace ? { neededPerWeek: formatPaceValue(pace.perWeekNeeded, pace), doneThisWeek: formatPaceValue(pace.doneThisWeek, pace) } : null,
         lastWeek: { focus: prevPlan?.focus ?? '', tasks: (prevPlan?.tasks ?? []).map((t) => ({ title: t.title, done: t.done })), logged },
         activities: snapshot.activities
           .filter((a) => !a.archived)

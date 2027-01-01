@@ -5,7 +5,7 @@ import {
   Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { formatDate, formatDuration, formatPercent, plural } from '@/domain/format';
-import { goalProgress, TEN_THOUSAND_HOURS } from '@/domain/goals';
+import { goalProgress, TEN_THOUSAND_HOURS, formatAmount, primaryMetric } from '@/domain/goals';
 import { bySort, categoryColor } from '@/domain/hierarchy';
 import {
   activityKey, applyFilter, bySubactivity, comparePeriods, dailyTotals, daysInRange, seriesByCategory, sleepStats, sumBy, totalSeconds,
@@ -329,7 +329,7 @@ function Sleep({ data }: { data: AnalysisData }) {
 
 function GoalsProgress() {
   const { snapshot, subsByEntry } = useStore();
-  const goals = snapshot.goals.filter((g) => !g.archived && (g.type === 'time' || g.type === 'frequency'));
+  const goals = snapshot.goals.filter((g) => !g.archived && (g.type === 'time' || g.type === 'frequency' || g.type === 'amount'));
   return (
     <Card title="Goal progress">
       {!goals.length ? (
@@ -343,7 +343,7 @@ function GoalsProgress() {
                 <div className="flex items-baseline gap-2 text-sm">
                   <span className="min-w-0 flex-1 truncate font-medium">{g.name}</span>
                   <span className="tabular-nums text-muted">
-                    {g.type === 'time' ? `${formatDuration(p.seconds)} / ${formatDuration(g.targetValue ?? 0)}` : `${p.count} / ${g.targetValue ?? 0}`}
+                    {g.type === 'time' ? `${formatDuration(p.seconds)} / ${formatDuration(g.targetValue ?? 0)}` : g.type === 'amount' ? `${formatAmount(p.amount)} / ${formatAmount(g.targetValue ?? 0)} ${primaryMetric(g)?.unit ?? ''}` : `${p.count} / ${g.targetValue ?? 0}`}
                   </span>
                   <span className="w-14 text-right font-semibold tabular-nums">{formatPercent(p.ratio ?? 0, 0)}</span>
                 </div>

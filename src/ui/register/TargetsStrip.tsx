@@ -3,7 +3,7 @@
 import { formatDate, formatDuration, plural } from '@/domain/format';
 import { formatAmount, goalProgress, metricTotals, milestoneCount } from '@/domain/goals';
 import { categoryColor } from '@/domain/hierarchy';
-import { goalPace } from '@/domain/plan';
+import { formatPaceValue, goalPace } from '@/domain/plan';
 import type { Goal } from '@/domain/types';
 import { startOfWeek } from '@/domain/time';
 import { useStore } from '@/state/store';
@@ -59,7 +59,6 @@ export function TargetsStrip() {
           const weekDays = weekEntries.length;
           const weekSecs = weekEntries.reduce((a, [, v]) => a + v.seconds, 0);
           const nextTask = week?.tasks.find((t) => !t.done);
-          const fmt = (v: number) => (pace?.unit === 'seconds' ? formatDuration(v) : String(Math.ceil(v)));
           return (
             <li key={g.id} className="flex min-w-0 flex-col gap-2 rounded-xl border border-line p-3">
               <div className="flex items-center gap-2">
@@ -76,7 +75,7 @@ export function TargetsStrip() {
               )}
               <p className="truncate text-xs text-muted">
                 {pace
-                  ? `This week ${fmt(pace.doneThisWeek)} of ${fmt(pace.perWeekNeeded)}${pace.unit === 'sessions' ? ' sessions' : ''}`
+                  ? `This week ${formatPaceValue(pace.doneThisWeek, pace)} of ${formatPaceValue(pace.perWeekNeeded, pace)}`
                   : next
                     ? `Next: ${next.name}${next.targetDate ? ` · ${formatDate(next.targetDate, { day: 'numeric', month: 'short' })}` : ''}`
                     : m.total

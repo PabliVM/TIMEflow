@@ -215,3 +215,26 @@ test('daily log: días, racha, totales de medidas y registros sin tiempo', async
   assert.equal(validateEntry({ categoryId: 'c', durationSeconds: 0, subactivities: [] }).length, 1);
   assert.equal(validateEntry({ categoryId: 'c', durationSeconds: 0, subactivities: [], allowZeroDuration: true }).length, 0);
 });
+
+test('objetivo amount: progreso, lo que falta y ritmo diario', async () => {
+  const { goalProgress } = await import('./goals');
+  const { goalPace, formatPaceValue } = await import('./plan');
+  const g: Goal = {
+    id: 'g', name: 'Book', description: '', type: 'amount', targetValue: 600, startDate: '2026-12-01', targetDate: '2027-01-10',
+    status: 'in_progress', archived: false, showTenThousand: false, createdAt: T, updatedAt: T,
+    primaryMetricId: 'p', metrics: [{ id: 'p', name: 'Pages read', unit: 'pages', target: 600 }],
+  };
+  const es = [
+    entry({ id: 'a', date: '2026-12-20', durationSeconds: 0, goalId: 'g', measures: { p: 50 } }),
+    entry({ id: 'b', date: '2026-12-28', durationSeconds: 3600, goalId: 'g', measures: { p: 50 } }),
+  ];
+  const p = goalProgress(g, [], es, new Map());
+  assert.equal(p.amount, 100);
+  assert.ok(Math.abs(p.ratio! - 100 / 600) < 1e-9);
+  const pace = goalPace(g, [], es, new Map(), '2027-01-01', 1)!;
+  assert.equal(pace.remaining, 500);
+  assert.equal(pace.unit, 'amount');
+  assert.equal(pace.doneThisWeek, 50);
+  assert.ok(Math.abs(pace.perDayNeeded - 50) < 1e-9); // 500 páginas en 10 días (1–10 ene)
+  assert.equal(formatPaceValue(pace.perDayNeeded, pace), '50 pages');
+});

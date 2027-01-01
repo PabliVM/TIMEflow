@@ -37,8 +37,10 @@ export interface GoalProgress {
   count: number;
   allTimeSeconds: number;
   ratio: number | null;
+  /** Suma de la medida principal (objetivos "amount"). */
+  amount: number;
   /** Aportes por día (para la evolución). */
-  byDate: Map<string, { seconds: number; count: number }>;
+  byDate: Map<string, { seconds: number; count: number; amount: number }>;
 }
 
 export function goalProgress(
@@ -47,34 +49,42 @@ export function goalProgress(
   entries: TimeEntry[],
   subsByEntry: Map<string, EntrySubactivity[]>,
 ): GoalProgress {
-  let seconds = 0, count = 0, allTimeSeconds = 0;
-  const byDate = new Map<string, { seconds: number; count: number }>();
+  let seconds = 0, count = 0, allTimeSeconds = 0, amount = 0;
+  const metricId = goal.type === 'amount' ? goal.primaryMetricId : undefined;
+  const byDate = new Map<string, { seconds: number; count: number; amount: number }>();
   for (const e of entries) {
     const c = goalContribution(goal, links, e, subsByEntry.get(e.id) ?? []);
     if (!c.matched) continue;
     allTimeSeconds += c.seconds;
     if (e.date < goal.startDate) continue;
+    const a = metricId && e.goalId === goal.id ? (e.measures?.[metricId] ?? 0) : 0;
     seconds += c.seconds;
     count += 1;
-    const d = byDate.get(e.date) ?? { seconds: 0, count: 0 };
+    amount += a;
+    const d = byDate.get(e.date) ?? { seconds: 0, count: 0, amount: 0 };
     d.seconds += c.seconds;
     d.count += 1;
+    d.amount += a;
     byDate.set(e.date, d);
   }
   let ratio: number | null = null;
   if (goal.type === 'time' && goal.targetValue) ratio = seconds / goal.targetValue;
   else if (goal.type === 'frequency' && goal.targetValue) ratio = count / goal.targetValue;
+  else if (goal.type === 'amount' && goal.targetValue) ratio = amount / goal.targetValue;
   else if (goal.type === 'result') ratio = goal.status === 'achieved' ? 1 : null;
-  return { seconds, count, allTimeSeconds, ratio, byDate };
+  return { seconds, count, allTimeSeconds, ratio, amount, byDate };
 }
 
 export const TEN_THOUSAND_HOURS = 10000 * 3600;
 
 export const GOAL_STATUS_LABEL = { pending: 'Pending', in_progress: 'In progress', achieved: 'Achieved' } as const;
-export const GOAL_TYPE_LABEL = { time: 'Time', frequency: 'Frequency', result: 'Outcome', log: 'Just track' } as const;
+export const GOAL_TYPE_LABEL = { time: 'Time', frequency: 'Frequency', result: 'Outcome', log: 'Just track', amount: 'Amount' } as const;
 
 /** Objetivos con meta numérica (tiempo o sesiones). */
-export const hasNumericTarget = (g: Goal) => g.type === 'time' || g.type === 'frequency';
+export const hasNumericTarget = (g: Goal) => g.type === 'time' || g.type === 'frequency' || g.type === 'amount';
+
+/** Medida principal de un objetivo "amount" (p. ej. Pages read · pages). */
+export const primaryMetric = (g: Goal) => (g.type === 'amount' ? g.metrics?.find((m) => m.id === g.primaryMetricId) : undefined);
 
 export function milestoneCount(goal: Goal) {
   const list = goal.milestones ?? [];
