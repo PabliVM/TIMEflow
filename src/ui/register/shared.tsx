@@ -11,6 +11,9 @@ import { Dot, Empty, cx } from '../primitives';
 import { useUI } from '../ui-context';
 
 
+/** Dos nombres iguales (sin mayúsculas ni espacios). */
+export const sameName = (a?: string, b?: string) => !!a && !!b && a.trim().toLocaleLowerCase('es') === b.trim().toLocaleLowerCase('es');
+
 /** Ficha compacta: 75 % nombre, 25 % duración. */
 /** Duración del registro, o sus cantidades si no tiene tiempo (p. ej. "25 pages"). */
 export const entryAmount = (e: TimeEntry, goals: Goal[]) =>
@@ -131,7 +134,9 @@ export function DayList({ entries }: { entries: TimeEntry[] }) {
                 {(() => {
                   const range = e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : '';
                   const extra = subs.length > 1 ? subs.map((x) => lookup.subactivity.get(x.subactivityId)?.name).join(' · ') : '';
-                  const goal = e.goalId ? snapshot.goals.find((g) => g.id === e.goalId)?.name : '';
+                  const goalName = e.goalId ? snapshot.goals.find((g) => g.id === e.goalId)?.name : '';
+                  // Sin repetir: si el objetivo se llama igual que la actividad, no se muestra dos veces.
+                  const goal = goalName && !sameName(goalName, entryLabel(e, subs, lookup)) ? goalName : '';
                   const line = [goal, extra, range].filter(Boolean).join(' · ');
                   return line ? <span className="block truncate text-xs tabular-nums text-muted">{line}</span> : null;
                 })()}

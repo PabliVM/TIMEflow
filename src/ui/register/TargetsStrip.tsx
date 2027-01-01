@@ -14,6 +14,7 @@ import { useToday } from '../hooks';
 import { Icon } from '../icons';
 import { Button, ProgressBar, cx } from '../primitives';
 import { useUI } from '../ui-context';
+import { sameName } from './shared';
 
 const goTargets = () => {
   location.hash = 'objetivos';
@@ -146,7 +147,8 @@ function GoalSection({ from, to, label, logDate, period, kind }: StripProps & { 
           // Actividad en la que se registra (o categoría), encima del nombre del objetivo.
           const whereCat = g.logCategoryId ?? g.categoryId;
           const whereAct = g.logActivityId ? lookup.activity.get(g.logActivityId)?.name : undefined;
-          const where = whereAct ?? (whereCat ? lookup.category.get(whereCat)?.name : undefined);
+          const whereName = whereAct ?? (whereCat ? lookup.category.get(whereCat)?.name : undefined);
+          const where = sameName(whereName, g.name) ? undefined : whereName;
           const summary = period !== 'week'
             ? [`${periodName}: ${periodText || 'nothing yet'}`, total].filter(Boolean).join(' · ')
             : pace
