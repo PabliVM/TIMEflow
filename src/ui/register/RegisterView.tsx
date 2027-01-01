@@ -47,7 +47,6 @@ export function RegisterView() {
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <h1 className="on-bg flex-1 font-display text-2xl font-semibold tracking-tight">My Time</h1>
-          <IconButton icon="moon" label="Log sleep" onClick={() => ui.openSleepForm()} variant="secondary" />
           <Button icon="plus" variant="primary" className="hidden md:inline-flex" onClick={() => ui.openEntryForm({ date: view === 'week' && !isCurrent ? weekStart : cursor })}>
             Add
           </Button>

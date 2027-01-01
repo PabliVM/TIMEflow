@@ -11,11 +11,11 @@ export function QuoteCard({ compact }: { compact?: boolean }) {
   const [offset, setOffset] = useState(0);
   if (compact)
     return (
-      <figure className="flex items-center gap-3 rounded-2xl border border-line bg-surface/80 py-3 pl-4 pr-2 backdrop-blur">
-        <blockquote className="min-w-0 flex-1 font-display text-base font-semibold leading-snug tracking-tight text-fg" style={{ textWrap: 'balance' }}>
+      <figure className="relative flex min-h-36 items-center rounded-3xl border border-line bg-surface/80 px-5 py-6 pr-12 backdrop-blur md:min-h-40 md:px-8">
+        <blockquote className="font-display text-[1.6rem] font-semibold leading-tight tracking-tight text-fg md:text-3xl" style={{ textWrap: 'balance' }}>
           “{quoteOfDay(today, offset)}”
         </blockquote>
-        <IconButton icon="restore" label="Show another line" onClick={() => setOffset(offset + 1)} />
+        <IconButton icon="restore" label="Show another line" onClick={() => setOffset(offset + 1)} className="absolute bottom-1.5 right-1.5 text-muted" />
       </figure>
     );
   return (
