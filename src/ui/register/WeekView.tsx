@@ -28,7 +28,6 @@ export function WeekView({ weekStart, byDate, today, onOpenDay }: { weekStart: I
       <details className="group rounded-2xl border border-line bg-surface lg:hidden">
         <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold">
           <span className="flex-1">Week overview</span>
-          <span className="font-mono tabular-nums">{formatDuration(weekEntries.reduce((a, e) => a + e.durationSeconds, 0))}</span>
           <Icon name="down" size={18} className="transition-transform group-open:rotate-180" />
         </summary>
         <div className="border-t border-line px-4 py-3">

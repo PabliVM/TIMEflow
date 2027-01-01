@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { formatDayLong, formatDayShort, formatDuration, formatMonthYear } from '@/domain/format';
+import { formatDayLong, formatDayShort, formatMonthYear } from '@/domain/format';
 import { addDays, addMonths, endOfMonth, startOfWeek } from '@/domain/time';
 import type { CalendarView, ISODate } from '@/domain/types';
 import { useStore } from '@/state/store';
@@ -121,11 +121,8 @@ export function RegisterView() {
                 { value: 'detail', label: 'Detailed' },
                 { value: 'overview', label: 'Overview' },
               ]}
-              className="flex-1 md:max-w-xs md:flex-none"
+              className="flex-1 md:max-w-xs"
             />
-            <span className="on-bg ml-auto shrink-0 font-mono text-sm font-semibold tabular-nums">
-              {formatDuration((byDate.get(cursor) ?? []).reduce((a, e) => a + e.durationSeconds, 0))}
-            </span>
           </div>
           {dayMode === 'detail' ? (
             <DayList entries={byDate.get(cursor) ?? []} />

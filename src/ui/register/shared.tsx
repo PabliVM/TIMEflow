@@ -84,13 +84,11 @@ export function CategorySummary({ entries, title, compact }: { entries: TimeEntr
       .filter(Boolean)
       .join(' · ') || formatDuration(0);
   const rows = [...totals].sort((a, b) => b[1] - a[1]);
-  const total = rows.reduce((a, [, s]) => a + s, 0);
   return (
     <div className="flex flex-col gap-2">
       {title && (
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h3>
-          <span className="font-mono text-sm font-semibold tabular-nums">{formatDuration(total)}</span>
         </div>
       )}
       {rows.length === 0 ? (

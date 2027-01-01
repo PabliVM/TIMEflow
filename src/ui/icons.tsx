@@ -2,6 +2,7 @@ import type { SVGProps } from 'react';
 
 const P = {
   plus: 'M12 5v14M5 12h14',
+  flame: 'M12 3c.6 3.2 4.5 5 4.5 9.6a4.5 4.5 0 0 1-9 0c0-1.9 1-3.2 2-4 .1 1.6.9 2.6 2 3 .3-2.9-.6-5.6.5-8.6z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   left: 'M15 18l-6-6 6-6',
   right: 'M9 18l6-6-6-6',

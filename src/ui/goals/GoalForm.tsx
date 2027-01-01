@@ -8,6 +8,7 @@ import { nowIso, todayKey } from '@/domain/time';
 import type { Goal, GoalStatus, GoalType } from '@/domain/types';
 import { useStore, UserError } from '@/state/store';
 import { Button, Field, Input, Select, Sheet, Textarea, cx } from '../primitives';
+import { Icon } from '../icons';
 import { useUI } from '../ui-context';
 import { MetricEditor } from './Metrics';
 import { MilestoneEditor } from './Milestones';
@@ -224,50 +225,60 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
             </Select>
           )}
         </Field>
-        <Field label="Count all time in a category · optional" hint="With no linked activities, every entry in this category counts toward the goal.">
-          {(id) => (
-            <Select id={id} value={g.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value || undefined })}>
-              <option value="">None</option>
-              {snapshot.categories.filter((c) => !c.archived).sort(bySort).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
-          )}
-        </Field>
-        <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Linked activities</span>
-          <p className="text-xs text-muted">Category or activity: counts the entry’s full duration. Subactivity: counts frequency and only its known individual time. An entry never counts twice.</p>
-          <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-xl border border-line p-3">
-            {cats.map((c) => (
-              <div key={c.id} className="flex flex-col gap-1.5">
-                {snapshot.activities.some((a) => a.categoryId === c.id && !a.archived) ? (
-                  <span className="flex items-center gap-2 text-sm font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.name}</span>
-                ) : (
-                  // Sin actividades: se vincula la categoría entera.
-                  <label className="flex min-h-9 items-center gap-2 text-sm font-semibold">
-                    <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={has('categoryId', c.id)} onChange={() => toggle('categoryId', c.id)} />
-                    <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
-                    {c.name}
-                  </label>
+        {g.type !== 'log' && (
+          <details className="group rounded-xl border border-line">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold">
+              <span className="flex-1">Also count other time · optional</span>
+              <Icon name="down" size={16} className="text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="flex flex-col gap-4 border-t border-line p-3">
+              <Field label="Count all time in a category · optional" hint="With no linked activities, every entry in this category counts toward the goal.">
+                {(id) => (
+                  <Select id={id} value={g.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value || undefined })}>
+                    <option value="">None</option>
+                    {snapshot.categories.filter((c) => !c.archived).sort(bySort).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </Select>
                 )}
-                {snapshot.activities.filter((a) => a.categoryId === c.id && !a.archived).sort(bySort).map((a) => (
-                  <div key={a.id} className="ml-3 flex flex-col gap-1">
-                    <label className="flex min-h-9 items-center gap-2 text-sm">
-                      <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={has('activityId', a.id)} onChange={() => toggle('activityId', a.id)} />
-                      {a.name}
-                    </label>
-                    <div className="ml-6 flex flex-wrap gap-1.5">
-                      {snapshot.subactivities.filter((s) => s.activityId === a.id && !s.archived).sort(bySort).map((s) => (
-                        <button key={s.id} type="button" onClick={() => toggle('subactivityId', s.id)} aria-pressed={has('subactivityId', s.id)}
-                          className={cx('min-h-8 rounded-full border px-3 text-xs', has('subactivityId', s.id) ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted')}>
-                          {s.name}
-                        </button>
+              </Field>
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted">Linked activities</span>
+                <p className="text-xs text-muted">Category or activity: counts the entry’s full duration. Subactivity: counts frequency and only its known individual time. An entry never counts twice.</p>
+                <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-xl border border-line p-3">
+                  {cats.map((c) => (
+                    <div key={c.id} className="flex flex-col gap-1.5">
+                      {snapshot.activities.some((a) => a.categoryId === c.id && !a.archived) ? (
+                        <span className="flex items-center gap-2 text-sm font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.name}</span>
+                      ) : (
+                        // Sin actividades: se vincula la categoría entera.
+                        <label className="flex min-h-9 items-center gap-2 text-sm font-semibold">
+                          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={has('categoryId', c.id)} onChange={() => toggle('categoryId', c.id)} />
+                          <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
+                          {c.name}
+                        </label>
+                      )}
+                      {snapshot.activities.filter((a) => a.categoryId === c.id && !a.archived).sort(bySort).map((a) => (
+                        <div key={a.id} className="ml-3 flex flex-col gap-1">
+                          <label className="flex min-h-9 items-center gap-2 text-sm">
+                            <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={has('activityId', a.id)} onChange={() => toggle('activityId', a.id)} />
+                            {a.name}
+                          </label>
+                          <div className="ml-6 flex flex-wrap gap-1.5">
+                            {snapshot.subactivities.filter((s) => s.activityId === a.id && !s.archived).sort(bySort).map((s) => (
+                              <button key={s.id} type="button" onClick={() => toggle('subactivityId', s.id)} aria-pressed={has('subactivityId', s.id)}
+                                className={cx('min-h-8 rounded-full border px-3 text-xs', has('subactivityId', s.id) ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted')}>
+                                {s.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       ))}
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+          </details>
+        )}
         <MetricEditor
           value={otherMetrics}
           exclude={g.type === 'amount' ? [amountMetric.name] : []}

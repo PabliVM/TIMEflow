@@ -10,7 +10,7 @@ import { startOfWeek } from '@/domain/time';
 import { useStore } from '@/state/store';
 import { CadencePill, PacePill } from '../goals/GoalPlan';
 import { currentWeek } from '../goals/WeekPlan';
-import { useToday } from '../hooks';
+import { readLocal, useToday, writeLocal } from '../hooks';
 import { Icon } from '../icons';
 import { Button, ProgressBar, cx } from '../primitives';
 import { useUI } from '../ui-context';
@@ -40,6 +40,8 @@ function GoalSection({ from, to, label, logDate, period, kind }: StripProps & { 
   const ui = useUI();
   const today = useToday();
   const [picker, setPicker] = useState(false);
+  // Cerrado por defecto: las tarjetas solo se ven si lo despliegas (se recuerda).
+  const [shown, setShown] = useState(() => readLocal(`timeflow.strip.${kind}`) === '1');
   const isTracks = kind === 'tracks';
   const active = snapshot.goals.filter((g) => !g.archived && g.status !== 'achieved' && (g.type === 'log') === isTracks).sort(byDeadline);
   const goals = active.filter((g) => {
@@ -51,7 +53,7 @@ function GoalSection({ from, to, label, logDate, period, kind }: StripProps & { 
   if (!active.length)
     return (
       <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pl-4 text-sm">
-        <Icon name={isTracks ? 'check' : 'target'} size={18} className="shrink-0 text-accent" />
+        <Icon name={isTracks ? 'flame' : 'target'} size={18} className="shrink-0 text-accent" />
         <span className="min-w-0 flex-1">{isTracks ? 'Count things with no target: gym, runs, a pose…' : 'Set a target and get a plan to reach it.'}</span>
         {isTracks ? <Button onClick={() => ui.setGoalFormOpen('log')}>New track</Button> : <Button onClick={goTargets}>Set a goal</Button>}
       </div>
@@ -59,9 +61,21 @@ function GoalSection({ from, to, label, logDate, period, kind }: StripProps & { 
 
   return (
     <section className="rounded-2xl border border-line bg-surface p-3">
-      <header className="flex items-center gap-2 px-1 pb-2">
-        <Icon name={isTracks ? 'check' : 'target'} size={18} className="text-accent" />
-        <h2 className="flex-1 font-display text-base font-semibold">{isTracks ? 'Just track' : 'Targets'}</h2>
+      <header className="flex items-center gap-2 px-1">
+        <button
+          type="button"
+          aria-expanded={shown}
+          onClick={() => {
+            setShown(!shown);
+            writeLocal(`timeflow.strip.${kind}`, shown ? '0' : '1');
+          }}
+          className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          <Icon name={isTracks ? 'flame' : 'target'} size={18} className="shrink-0 text-accent" />
+          <h2 className="font-display text-base font-semibold">{isTracks ? 'Just track' : 'Targets'}</h2>
+          {goals.length > 0 && <span className="rounded-full bg-surface2 px-2 py-0.5 text-xs font-semibold tabular-nums text-muted">{goals.length}</span>}
+          <Icon name="down" size={16} className={cx('shrink-0 text-muted transition-transform', shown && 'rotate-180')} />
+        </button>
         <button
           type="button"
           aria-expanded={picker}
@@ -73,7 +87,7 @@ function GoalSection({ from, to, label, logDate, period, kind }: StripProps & { 
         </button>
       </header>
       {picker && (
-        <ul aria-label={isTracks ? 'Your tracks' : 'Your targets'} className="mb-2 flex flex-col gap-1 rounded-xl bg-surface2 p-1">
+        <ul aria-label={isTracks ? 'Your tracks' : 'Your targets'} className="my-2 flex flex-col gap-1 rounded-xl bg-surface2 p-1">
           {active.map((g) => (
             <li key={g.id}>
               <button
@@ -107,8 +121,8 @@ function GoalSection({ from, to, label, logDate, period, kind }: StripProps & { 
           </li>
         </ul>
       )}
-      {!goals.length && !picker && <p className="px-1 text-xs text-muted">Nothing logged {label}. Tap + to add.</p>}
-      <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+      {shown && !goals.length && !picker && <p className="px-1 pt-1 text-xs text-muted">Nothing logged {label}. Tap + to add.</p>}
+      <ul className={cx('mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3', !shown && 'hidden')}>
         {goals.map((g) => {
           const links = snapshot.goalLinks.filter((l) => l.goalId === g.id);
           const p = goalProgress(g, links, snapshot.entries, subsByEntry);
