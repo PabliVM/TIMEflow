@@ -20,6 +20,7 @@ export function RegisterView() {
   const today = useToday();
   const ws = snapshot.settings.weekStartsOn;
   const [view, setView] = useState<CalendarView>(snapshot.settings.defaultCalendarView);
+  const [dayMode, setDayMode] = useState<'detail' | 'overview'>(() => (readLocal('timeflow.dayMode') === 'overview' ? 'overview' : 'detail'));
   const [cursor, setCursor] = useState<ISODate>(today);
   const byDate = useMemo(() => groupByDate(snapshot.entries), [snapshot.entries]);
 
@@ -108,18 +109,31 @@ export function RegisterView() {
       )}
       {view === 'month' && <MonthView cursor={cursor} selected={cursor} onSelect={setCursor} byDate={byDate} today={today} />}
       {view === 'day' && (
-        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-          <DayList entries={byDate.get(cursor) ?? []} />
-          <details className="group rounded-2xl border border-line bg-surface">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold">
-              <span className="flex-1">Day overview</span>
-              <span className="font-mono tabular-nums">{formatDuration((byDate.get(cursor) ?? []).reduce((a, e) => a + e.durationSeconds, 0))}</span>
-              <Icon name="down" size={18} className="transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-line px-4 py-3">
-              <CategorySummary entries={byDate.get(cursor) ?? []} compact />
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Segmented
+              value={dayMode}
+              onChange={(v) => {
+                setDayMode(v);
+                writeLocal('timeflow.dayMode', v);
+              }}
+              options={[
+                { value: 'detail', label: 'Detailed' },
+                { value: 'overview', label: 'Overview' },
+              ]}
+              className="flex-1 md:max-w-xs md:flex-none"
+            />
+            <span className="on-bg ml-auto shrink-0 font-mono text-sm font-semibold tabular-nums">
+              {formatDuration((byDate.get(cursor) ?? []).reduce((a, e) => a + e.durationSeconds, 0))}
+            </span>
+          </div>
+          {dayMode === 'detail' ? (
+            <DayList entries={byDate.get(cursor) ?? []} />
+          ) : (
+            <div className="rounded-2xl border border-line bg-surface p-4">
+              <CategorySummary entries={byDate.get(cursor) ?? []} />
             </div>
-          </details>
+          )}
         </div>
       )}
     </div>
