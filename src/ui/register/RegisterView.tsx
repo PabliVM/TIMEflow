@@ -71,7 +71,7 @@ export function RegisterView() {
         </div>
       </header>
 
-      <QuoteCard compact />
+      {view === 'day' && <QuoteCard compact />}
 
 
       {showSleepHint && view !== 'day' && (
