@@ -122,6 +122,10 @@ export function TargetsStrip({ from, to, label, logDate, period }: { from: strin
               : hasNumericTarget(g) && p.ratio !== null
                 ? `${Math.round((p.ratio ?? 0) * 100)}% overall`
                 : '';
+          // Actividad en la que se registra (o categoría), encima del nombre del objetivo.
+          const whereCat = g.logCategoryId ?? g.categoryId;
+          const whereAct = g.logActivityId ? lookup.activity.get(g.logActivityId)?.name : undefined;
+          const where = whereAct ?? (whereCat ? lookup.category.get(whereCat)?.name : undefined);
           const summary = period !== 'week'
             ? [`${periodName}: ${periodText || 'nothing yet'}`, total].filter(Boolean).join(' · ')
             : pace
@@ -138,6 +142,12 @@ export function TargetsStrip({ from, to, label, logDate, period }: { from: strin
           return (
             <li key={g.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-line py-2 pl-3 pr-2">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
+                {where && (
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: categoryColor(lookup, whereCat!) }} />
+                    <span className="truncate">{where}</span>
+                  </span>
+                )}
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
                   {pace && period === 'week' && <PacePill onTrack={pace.onTrack} />}

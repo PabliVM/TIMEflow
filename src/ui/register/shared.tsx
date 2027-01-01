@@ -10,18 +10,6 @@ import { useStore } from '@/state/store';
 import { Dot, Empty, cx } from '../primitives';
 import { useUI } from '../ui-context';
 
-/** Barra de color del registro de sueño con "zzz". */
-export const SleepBar = ({ color, className }: { color: string; className?: string }) => (
-  <span
-    aria-hidden
-    className={cx('flex shrink-0 flex-col items-center justify-center rounded-full font-display text-[10px] font-extrabold italic leading-[0.75] text-white', className)}
-    style={{ background: color }}
-  >
-    <span className="translate-x-[2px]">z</span>
-    <span>z</span>
-    <span className="-translate-x-[2px]">z</span>
-  </span>
-);
 
 /** Ficha compacta: 75 % nombre, 25 % duración. */
 /** Duración del registro, o sus cantidades si no tiene tiempo (p. ej. "25 pages"). */
@@ -42,10 +30,9 @@ export function EntryChip({ entry }: { entry: TimeEntry }) {
       className="flex h-11 w-full min-w-0 items-center gap-1 rounded-lg px-2 text-left text-[13px] font-medium transition-[filter] hover:brightness-95"
       style={{
         background: `color-mix(in srgb, ${color} 20%, rgb(var(--surface)))`,
-        boxShadow: entry.method === 'sleep' ? undefined : `inset 3px 0 0 ${color}`,
+        boxShadow: `inset 3px 0 0 ${color}`,
       }}
     >
-      {entry.method === 'sleep' && <SleepBar color={color} className="-ml-2 h-11 w-4 rounded-l-lg rounded-r-none" />}
       {entry.method === 'sleep' ? (
         <>
           <span className="min-w-0 flex-1 truncate pl-1">
@@ -138,7 +125,7 @@ export function DayList({ entries }: { entries: TimeEntry[] }) {
               onClick={() => openDetail(e.id)}
               className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-left hover:bg-surface2"
             >
-              {e.method === 'sleep' ? <SleepBar color={color} className="h-9 w-4" /> : <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />}
+              <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{e.method === 'sleep' ? 'Sleep' : entryLabel(e, subs, lookup)}</span>
                 {(() => {
