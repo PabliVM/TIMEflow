@@ -34,6 +34,10 @@ interface StoreValue {
   duplicateEntry(id: string): Promise<void>;
   createNode(kind: NodeKind, parentId: string | null, name: string, color?: string): Promise<string>;
   updateNode(kind: NodeKind, id: string, patch: { name?: string; color?: string; archived?: boolean }): Promise<void>;
+  /** Qué se perdería al borrar un nodo (para avisar antes). */
+  deleteImpact(kind: NodeKind, id: string): { activities: number; subactivities: number; entries: number; moved: number };
+  /** Borra un nodo y lo que cuelga de él. Categoría: borra sus registros. Actividad/subactividad: los registros se quedan un nivel más arriba. */
+  deleteNode(kind: NodeKind, id: string): Promise<void>;
   moveNode(kind: NodeKind, id: string, dir: -1 | 1): Promise<void>;
   saveGoal(goal: Goal, links: Omit<GoalLink, 'id' | 'goalId'>[]): Promise<void>;
   setGoalMilestones(goalId: string, milestones: Milestone[]): Promise<void>;
@@ -209,6 +213,63 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
               : { type: 'put', store: 'subactivities', value: { ...base, activityId: parentId! } };
         await commit([op]);
         return base.id;
+      },
+      deleteImpact(kind: NodeKind, id: string) {
+        const s = current();
+        const acts = kind === 'category' ? s.activities.filter((a) => a.categoryId === id).map((a) => a.id) : kind === 'activity' ? [id] : [];
+        const subs = kind === 'subactivity' ? [id] : s.subactivities.filter((x) => acts.includes(x.activityId)).map((x) => x.id);
+        const entries = kind === 'category' ? s.entries.filter((e) => e.categoryId === id).length : 0;
+        const moved =
+          kind === 'activity'
+            ? s.entries.filter((e) => e.activityId === id).length
+            : kind === 'subactivity'
+              ? new Set(s.entrySubactivities.filter((l) => l.subactivityId === id).map((l) => l.entryId)).size
+              : 0;
+        return { activities: kind === 'category' ? acts.length : 0, subactivities: kind === 'subactivity' ? 0 : subs.length, entries, moved };
+      },
+      async deleteNode(kind: NodeKind, id: string) {
+        const s = current();
+        const catIds = new Set(kind === 'category' ? [id] : []);
+        const actIds = new Set(kind === 'category' ? s.activities.filter((a) => a.categoryId === id).map((a) => a.id) : kind === 'activity' ? [id] : []);
+        const subIds = new Set(kind === 'subactivity' ? [id] : s.subactivities.filter((x) => actIds.has(x.activityId)).map((x) => x.id));
+        const ops: Op[] = [];
+        // Registros: de la categoría se borran; de la actividad suben a la categoría.
+        const deadEntries = new Set(s.entries.filter((e) => catIds.has(e.categoryId)).map((e) => e.id));
+        for (const e of s.entries) {
+          if (deadEntries.has(e.id)) ops.push({ type: 'delete', store: 'entries', key: e.id });
+          else if (e.activityId && actIds.has(e.activityId)) ops.push({ type: 'put', store: 'entries', value: { ...e, activityId: undefined, updatedAt: nowIso() } });
+        }
+        for (const l of s.entrySubactivities) {
+          if (deadEntries.has(l.entryId) || subIds.has(l.subactivityId)) ops.push({ type: 'delete', store: 'entrySubactivities', key: l.id });
+        }
+        for (const l of s.goalLinks) {
+          if ((l.categoryId && catIds.has(l.categoryId)) || (l.activityId && actIds.has(l.activityId)) || (l.subactivityId && subIds.has(l.subactivityId))) {
+            ops.push({ type: 'delete', store: 'goalLinks', key: l.id });
+          }
+        }
+        for (const g of s.goals) {
+          const patch: Partial<Goal> = {};
+          if (g.categoryId && catIds.has(g.categoryId)) patch.categoryId = undefined;
+          if (g.logCategoryId && catIds.has(g.logCategoryId)) { patch.logCategoryId = undefined; patch.logActivityId = undefined; }
+          if (g.logActivityId && actIds.has(g.logActivityId)) patch.logActivityId = undefined;
+          if (Object.keys(patch).length) ops.push({ type: 'put', store: 'goals', value: { ...g, ...patch, updatedAt: nowIso() } });
+        }
+        const st = s.settings;
+        if ((st.sleepCategoryId && catIds.has(st.sleepCategoryId)) || (st.sleepActivityId && actIds.has(st.sleepActivityId)) || (st.sleepSubactivityId && subIds.has(st.sleepSubactivityId))) {
+          ops.push({
+            type: 'put', store: 'settings',
+            value: {
+              ...st, id: 'settings',
+              sleepCategoryId: st.sleepCategoryId && catIds.has(st.sleepCategoryId) ? undefined : st.sleepCategoryId,
+              sleepActivityId: st.sleepActivityId && (actIds.has(st.sleepActivityId) || (st.sleepCategoryId && catIds.has(st.sleepCategoryId))) ? undefined : st.sleepActivityId,
+              sleepSubactivityId: st.sleepSubactivityId && subIds.has(st.sleepSubactivityId) ? undefined : st.sleepSubactivityId,
+            },
+          } as Op);
+        }
+        for (const x of subIds) ops.push({ type: 'delete', store: 'subactivities', key: x });
+        for (const x of actIds) ops.push({ type: 'delete', store: 'activities', key: x });
+        for (const x of catIds) ops.push({ type: 'delete', store: 'categories', key: x });
+        await commit(ops);
       },
       async updateNode(kind: NodeKind, id: string, patch: { name?: string; color?: string; archived?: boolean }) {
         const s = current();

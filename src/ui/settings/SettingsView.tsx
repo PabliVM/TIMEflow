@@ -20,9 +20,29 @@ type Tab = 'categories' | 'prefs' | 'data';
 type Node = Category | Activity | Subactivity;
 
 function EditNode({ kind, node, onClose }: { kind: NodeKind; node: Node; onClose: () => void }) {
-  const { updateNode } = useStore();
+  const { updateNode, deleteImpact, deleteNode, snapshot } = useStore();
   const ui = useUI();
   const [name, setName] = useState(node.name);
+  const remove = async () => {
+    const im = deleteImpact(kind, node.id);
+    const parts = [
+      im.activities ? plural(im.activities, 'activity', 'activities') : '',
+      im.subactivities ? plural(im.subactivities, 'subactivity', 'subactivities') : '',
+      im.entries ? plural(im.entries, 'entry', 'entries') : '',
+    ].filter(Boolean);
+    const level = kind === 'activity' ? 'its category' : 'its activity';
+    const message = [
+      parts.length ? `This also deletes ${parts.join(', ')}.` : '',
+      im.moved ? `${plural(im.moved, 'entry', 'entries')} will stay, filed under ${level}.` : '',
+      im.entries ? 'A backup is downloaded first.' : '',
+    ].filter(Boolean).join(' ') || 'Nothing else is affected.';
+    const ok = await ui.confirm({ title: `Delete “${node.name}”?`, message, confirmLabel: 'Delete', danger: true });
+    if (!ok) return;
+    if (im.entries) downloadFile(`timeflow-before-delete-${todayKey()}.json`, JSON.stringify(toBackup(snapshot), null, 2), 'application/json');
+    await deleteNode(kind, node.id);
+    ui.toast('Deleted');
+    onClose();
+  };
   const [color, setColor] = useState((node as Category).color ?? '');
   const [error, setError] = useState('');
   const save = async (patch: { name?: string; color?: string; archived?: boolean }) => {
@@ -41,6 +61,7 @@ function EditNode({ kind, node, onClose }: { kind: NodeKind; node: Node; onClose
       title={kind === 'category' ? 'Edit category' : kind === 'activity' ? 'Edit activity' : 'Edit subactivity'}
       footer={
         <>
+          <IconButton icon="trash" label="Delete" onClick={remove} className="text-danger" />
           <Button icon={node.archived ? 'restore' : 'archive'} variant="ghost" onClick={() => save({ archived: !node.archived })}>
             {node.archived ? 'Restore' : 'Archive'}
           </Button>
