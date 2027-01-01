@@ -37,7 +37,11 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
 
   // Medida principal de los objetivos "amount" (p. ej. 600 páginas).
   const primary = g.metrics?.find((m) => m.id === g.primaryMetricId);
-  const [amountMetric, setAmountMetric] = useState({ name: primary?.name ?? 'Pages read', unit: primary?.unit ?? 'pages' });
+  const [amountMetric, setAmountMetric] = useState<{ name: string; unit: string; position?: number }>({
+    name: primary?.name ?? 'Pages read',
+    unit: primary?.unit ?? 'pages',
+    position: primary?.position,
+  });
   const otherMetrics = (g.metrics ?? []).filter((m) => m.id !== g.primaryMetricId || g.type !== 'amount');
 
   const save = async () => {
@@ -52,7 +56,13 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
       let primaryMetricId = g.primaryMetricId;
       if (g.type === 'amount') {
         primaryMetricId = primaryMetricId ?? uuid();
-        const main = { id: primaryMetricId, name: amountMetric.name.trim(), unit: amountMetric.unit.trim() || amountMetric.name.trim().toLowerCase(), target: g.targetValue };
+        const main = {
+          id: primaryMetricId,
+          name: amountMetric.name.trim(),
+          unit: amountMetric.unit.trim() || amountMetric.name.trim().toLowerCase(),
+          target: g.targetValue,
+          position: amountMetric.position,
+        };
         metrics = [main, ...metrics.filter((m) => m.id !== primaryMetricId && m.name.toLowerCase() !== main.name.toLowerCase())];
       }
       const numeric = g.type === 'time' || g.type === 'frequency' || g.type === 'amount';
@@ -135,6 +145,14 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
               <Field label="What do you measure?">{(id) => <Input id={id} value={amountMetric.name} onChange={(e) => setAmountMetric({ ...amountMetric, name: e.target.value })} placeholder="Pages read" />}</Field>
               <Field label="Unit">{(id) => <Input id={id} value={amountMetric.unit} onChange={(e) => setAmountMetric({ ...amountMetric, unit: e.target.value })} placeholder="pages" />}</Field>
             </div>
+            {/page|p[aá]g/i.test(amountMetric.unit) && (
+              <Field label="Currently on page · optional" hint="Your next log starts from here; after that it follows on from where you stop.">
+                {(id) => (
+                  <Input id={id} type="number" min={0} inputMode="numeric" placeholder="0" value={amountMetric.position ?? ''}
+                    onChange={(e) => setAmountMetric({ ...amountMetric, position: e.target.value === '' ? undefined : Math.max(0, Math.round(Number(e.target.value))) })} />
+                )}
+              </Field>
+            )}
             <Field label={`Goal · total ${amountMetric.unit || 'amount'}`}>
               {(id) => (
                 <Input id={id} type="number" min={1} inputMode="decimal" value={g.targetValue ?? ''}

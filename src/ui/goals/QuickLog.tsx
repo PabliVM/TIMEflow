@@ -61,14 +61,17 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
     Object.fromEntries(metrics.map((m) => [m.id, readLocal(`timeflow.upto.${goal.id}.${m.id}`) === '1'])),
   );
   const isPages = (unit: string) => /page|p[aá]g/i.test(unit);
-  const prevTotal = (id: string) => metricTotal(goal, snapshot.entries, id);
+  /** Página en la que vas: la guardada o, si no hay, lo leído hasta ahora. */
+  const lastPage = (id: string) => metrics.find((m) => m.id === id)?.position ?? metricTotal(goal, snapshot.entries, id);
+  const [from, setFrom] = useState<Record<string, string>>({});
+  const fromOf = (id: string) => (from[id]?.trim() ? Number(from[id]) : lastPage(id));
   /** Valor final (cantidad) de una medida según el modo. */
   const amountOf = (id: string): number | null => {
     const raw = amounts[id]?.trim();
     if (!raw) return 0;
     const n = Number(raw);
-    if (!(n >= 0)) return null;
-    return upto[id] ? n - prevTotal(id) : n;
+    if (!(n >= 0) || (upto[id] && !(fromOf(id) >= 0))) return null;
+    return upto[id] ? n - fromOf(id) : n;
   };
   const pending = (goal.milestones ?? []).filter((m) => !m.achievedAt);
   const parsed = parseClockInput(dur);
@@ -85,7 +88,7 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
       return v === null || (upto[m.id] && amounts[m.id]?.trim() && v <= 0);
     });
     if (bad) {
-      return setErrors([upto[bad.id] ? `You were already on page ${prevTotal(bad.id)}. Enter a later page.` : 'Amounts must be positive numbers.']);
+      return setErrors([upto[bad.id] ? `The end page must be after page ${formatAmount(fromOf(bad.id))}.` : 'Amounts must be positive numbers.']);
     }
     const measures = Object.fromEntries(metrics.map((m) => [m.id, amountOf(m.id) ?? 0]).filter(([, v]) => (v as number) > 0));
     const hasAmounts = Object.keys(measures).length > 0;
@@ -111,6 +114,17 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
     setBusy(true);
     try {
       await store.saveEntry(entry, []);
+      // Recordar en qué página vas para el próximo registro.
+      const positions = new Map<string, number>();
+      for (const m of metrics) {
+        const raw = amounts[m.id]?.trim();
+        if (!raw || !isPages(m.unit)) continue;
+        if (upto[m.id]) positions.set(m.id, Number(raw));
+        else if (m.position !== undefined || from[m.id]?.trim()) positions.set(m.id, fromOf(m.id) + Number(raw));
+      }
+      if (positions.size) {
+        await store.updateGoal(goal.id, { metrics: (goal.metrics ?? []).map((m) => (positions.has(m.id) ? { ...m, position: positions.get(m.id) } : m)) });
+      }
       if (done.size) {
         await store.setGoalMilestones(
           goal.id,
@@ -214,27 +228,64 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
                       ))}
                     </div>
                   )}
-                  <Field label={upto[m.id] ? 'I’m now on page' : m.name}>
-                    {(id) => (
-                      <div className="flex items-center gap-2">
-                        <Input
-                          id={id}
-                          type="number"
-                          min={0}
-                          inputMode="decimal"
-                          placeholder={upto[m.id] ? String(prevTotal(m.id)) : '0'}
-                          className="max-w-[10rem] text-center font-mono text-xl tabular-nums sm:text-xl"
-                          value={amounts[m.id] ?? ''}
-                          onChange={(e) => setAmounts({ ...amounts, [m.id]: e.target.value })}
-                        />
-                        <span className="shrink-0 text-xs text-muted">{upto[m.id] ? '' : m.unit}</span>
-                      </div>
-                    )}
-                  </Field>
+                  {upto[m.id] ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field label="From page">
+                        {(id) => (
+                          <Input
+                            id={id}
+                            type="number"
+                            min={0}
+                            inputMode="numeric"
+                            className="text-center font-mono text-xl tabular-nums sm:text-xl"
+                            value={from[m.id] ?? String(lastPage(m.id))}
+                            onChange={(e) => setFrom({ ...from, [m.id]: e.target.value })}
+                          />
+                        )}
+                      </Field>
+                      <Field label="To page">
+                        {(id) => (
+                          <Input
+                            id={id}
+                            type="number"
+                            min={0}
+                            inputMode="numeric"
+                            placeholder="—"
+                            className="text-center font-mono text-xl tabular-nums sm:text-xl"
+                            value={amounts[m.id] ?? ''}
+                            onChange={(e) => setAmounts({ ...amounts, [m.id]: e.target.value })}
+                          />
+                        )}
+                      </Field>
+                    </div>
+                  ) : (
+                    <Field label={m.name}>
+                      {(id) => (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id={id}
+                            type="number"
+                            min={0}
+                            inputMode="decimal"
+                            placeholder="0"
+                            className="max-w-[10rem] text-center font-mono text-xl tabular-nums sm:text-xl"
+                            value={amounts[m.id] ?? ''}
+                            onChange={(e) => setAmounts({ ...amounts, [m.id]: e.target.value })}
+                          />
+                          <span className="shrink-0 text-xs text-muted">{m.unit}</span>
+                        </div>
+                      )}
+                    </Field>
+                  )}
                   {upto[m.id] && (
                     <p className="text-xs text-muted">
-                      You were on page {formatAmount(prevTotal(m.id))}
-                      {delta && delta > 0 ? <strong className="text-fg"> → +{formatAmount(delta)} {m.unit}</strong> : ''}
+                      {delta && delta > 0 ? (
+                        <strong className="text-fg">
+                          +{formatAmount(delta)} {m.unit}
+                        </strong>
+                      ) : (
+                        'Next time it starts from where you stop today.'
+                      )}
                     </p>
                   )}
                 </div>

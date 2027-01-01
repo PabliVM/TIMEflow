@@ -3,11 +3,29 @@
 import { sortDayEntries } from '@/domain/entries';
 import { formatDuration, formatTime } from '@/domain/format';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
+import type { Lookup } from '@/domain/hierarchy';
 import { measuresText } from '@/domain/goals';
-import type { Goal, TimeEntry } from '@/domain/types';
+import { rateSleep, SLEEP_TONE } from '@/domain/sleep';
+import type { EntrySubactivity, Goal, TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { Dot, Empty, cx } from '../primitives';
 import { useUI } from '../ui-context';
+
+/** Nombre a mostrar: si el registro es de un objetivo y no tiene actividad, el nombre del objetivo. */
+export function displayLabel(e: TimeEntry, subs: EntrySubactivity[], lookup: Lookup, goals: Goal[]): string {
+  if (e.goalId && !e.activityId && !subs.length) {
+    const g = goals.find((x) => x.id === e.goalId);
+    if (g) return g.name;
+  }
+  return entryLabel(e, subs, lookup);
+}
+
+/** Marca de sueño "Zz". */
+export const SleepZ = () => (
+  <span aria-label="Sleep" className="font-display text-[0.85em] font-bold italic tracking-tighter text-accent">
+    Z<sup className="text-[0.75em]">z</sup>
+  </span>
+);
 
 /** Ficha compacta: 75 % nombre, 25 % duración. */
 /** Duración del registro, o sus cantidades si no tiene tiempo (p. ej. "25 pages"). */
@@ -18,7 +36,7 @@ export function EntryChip({ entry }: { entry: TimeEntry }) {
   const { openDetail } = useUI();
   const amount = entryAmount(entry, snapshot.goals);
   const color = categoryColor(lookup, entry.categoryId);
-  const label = entryLabel(entry, subsByEntry.get(entry.id) ?? [], lookup);
+  const label = displayLabel(entry, subsByEntry.get(entry.id) ?? [], lookup, snapshot.goals);
   return (
     <button
       type="button"
@@ -27,8 +45,21 @@ export function EntryChip({ entry }: { entry: TimeEntry }) {
       className="flex h-11 w-full min-w-0 items-center gap-1 rounded-lg px-2 text-left text-[13px] font-medium transition-[filter] hover:brightness-95"
       style={{ background: `color-mix(in srgb, ${color} 20%, rgb(var(--surface)))`, boxShadow: `inset 3px 0 0 ${color}` }}
     >
-      <span className="min-w-0 flex-1 truncate pl-1">{label}</span>
-      <span className="max-w-[45%] shrink-0 truncate whitespace-nowrap text-right text-xs tabular-nums text-muted">{amount}</span>
+      {entry.method === 'sleep' ? (
+        <>
+          <span className="min-w-0 flex-1 truncate pl-1">
+            <SleepZ /> {formatDuration(entry.durationSeconds)}
+          </span>
+          <span className={cx('shrink-0 text-right text-xs font-semibold', SLEEP_TONE[rateSleep(entry.durationSeconds, entry.sleepQuality).label])}>
+            {rateSleep(entry.durationSeconds, entry.sleepQuality).label}
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="min-w-0 flex-1 truncate pl-1">{label}</span>
+          <span className="max-w-[45%] shrink-0 truncate whitespace-nowrap text-right text-xs tabular-nums text-muted">{amount}</span>
+        </>
+      )}
     </button>
   );
 }
@@ -87,7 +118,15 @@ export function DayList({ entries }: { entries: TimeEntry[] }) {
                 {e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : 'No time'}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{entryLabel(e, subs, lookup)}</span>
+                {e.method === 'sleep' ? (
+                  <span className="block truncate text-sm font-semibold">
+                    <SleepZ /> Sleep ·{' '}
+                    <span className={SLEEP_TONE[rateSleep(e.durationSeconds, e.sleepQuality).label]}>{rateSleep(e.durationSeconds, e.sleepQuality).label}</span>
+                    {e.sleepQuality ? <span className="font-normal text-muted"> · {e.sleepQuality}/5</span> : null}
+                  </span>
+                ) : (
+                  <span className="block truncate text-sm font-semibold">{displayLabel(e, subs, lookup, snapshot.goals)}</span>
+                )}
                 {subs.length > 1 && (
                   <span className="block truncate text-xs text-muted">{subs.map((s) => lookup.subactivity.get(s.subactivityId)?.name).join(' · ')}</span>
                 )}

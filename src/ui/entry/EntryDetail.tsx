@@ -3,10 +3,11 @@
 import { formatDayLong, formatDuration, formatTime } from '@/domain/format';
 import { categoryColor, entryLabel, entryPath } from '@/domain/hierarchy';
 import { measuresText, milestonesOfEntry } from '@/domain/goals';
+import { rateSleep, SLEEP_TONE } from '@/domain/sleep';
 import { METHOD_LABEL } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { Icon } from '../icons';
-import { Button, Dot, Sheet } from '../primitives';
+import { Button, Dot, Sheet, cx } from '../primitives';
 import { useUI } from '../ui-context';
 
 export function useEntryActions() {
@@ -58,7 +59,7 @@ export function EntryDetail() {
     <Sheet
       open
       onClose={close}
-      title={entryLabel(e, subs, lookup)}
+      title={e.method === 'sleep' ? 'Sleep' : entryLabel(e, subs, lookup)}
       footer={
         <>
           <Button icon="trash" variant="ghost" className="text-danger" onClick={async () => (await actions.remove(e.id)) && close()}>
@@ -94,6 +95,13 @@ export function EntryDetail() {
                 </li>
               ))}
             </ul>
+          </Row>
+        )}
+        {e.method === 'sleep' && (
+          <Row label="Sleep rating">
+            <span className={cx('font-semibold', SLEEP_TONE[rateSleep(e.durationSeconds, e.sleepQuality).label])}>{rateSleep(e.durationSeconds, e.sleepQuality).label}</span>
+            <span className="text-muted"> · {rateSleep(e.durationSeconds, e.sleepQuality).score}/100</span>
+            <span className="block text-xs text-muted">{rateSleep(e.durationSeconds, e.sleepQuality).reason}</span>
           </Row>
         )}
         {e.sleepQuality && <Row label="Quality">{e.sleepQuality} / 5</Row>}

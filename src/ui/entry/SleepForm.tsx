@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { computeSleep, validateEntry } from '@/domain/entries';
 import { formatDayLong, formatDuration } from '@/domain/format';
 import { uuid } from '@/domain/ids';
+import { rateSleep, SLEEP_TONE } from '@/domain/sleep';
 import { addDays, fromLocalInput, localTimeZone, nowIso, toLocalInput, todayKey } from '@/domain/time';
 import type { TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
@@ -98,6 +99,10 @@ function SleepFormInner({ entryId }: { entryId?: string }) {
           {range ? (
             <>
               Duration <strong className="font-mono text-base">{formatDuration(range.seconds)}</strong>
+              <span className={cx('ml-2 font-semibold', SLEEP_TONE[rateSleep(range.seconds, quality).label])}>
+                {rateSleep(range.seconds, quality).label}
+              </span>
+              <span className="block text-xs text-muted">{rateSleep(range.seconds, quality).reason}</span>
               <span className="block text-muted">Counts for {formatDayLong(range.date)} (the day you woke up).</span>
             </>
           ) : (

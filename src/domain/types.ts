@@ -122,6 +122,8 @@ export interface GoalMetric {
   unit: string;
   /** Meta opcional para el total. */
   target?: number;
+  /** Páginas: página en la que vas (el siguiente registro parte de aquí). */
+  position?: number;
 }
 
 /** Tarea concreta de la semana. */
