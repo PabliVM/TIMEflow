@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import { computeRange, validateEntry } from '@/domain/entries';
 import { formatDuration, maskClockInput, parseClockInput } from '@/domain/format';
-import { bySort } from '@/domain/hierarchy';
+import { bySort, CATEGORY_COLORS } from '@/domain/hierarchy';
 import { uuid } from '@/domain/ids';
 import { localTimeZone, nowIso, todayKey } from '@/domain/time';
 import type { Goal, GoalMetric, TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
-import { Button, Field, Input, Select, Sheet, Textarea } from '../primitives';
+import { Button, Field, Input, Sheet, Textarea, cx } from '../primitives';
+import { Icon } from '../icons';
 import { useUI } from '../ui-context';
 
 /**
@@ -33,16 +34,8 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const cats = snapshot.categories.filter((c) => !c.archived).sort(bySort);
-  // Un solo desplegable: categoría, actividad o subactividad.
-  const pick = subactivityId ? `s:${subactivityId}` : activityId ? `a:${activityId}` : categoryId ? `c:${categoryId}` : '';
-  const choose = (v: string) => {
-    const [k, id] = v.split(':');
-    const sub = k === 's' ? snapshot.subactivities.find((x) => x.id === id) : undefined;
-    const act = k === 'a' ? snapshot.activities.find((x) => x.id === id) : sub ? snapshot.activities.find((x) => x.id === sub.activityId) : undefined;
-    setSubactivityId(sub?.id ?? '');
-    setActivityId(act?.id ?? '');
-    setCategoryId(k === 'c' ? id : (act?.categoryId ?? ''));
-  };
+  const acts = snapshot.activities.filter((a) => a.categoryId === categoryId && !a.archived).sort(bySort);
+  const subs = snapshot.subactivities.filter((x) => x.activityId === activityId && !x.archived).sort(bySort);
   const name =
     (subactivityId && snapshot.subactivities.find((s) => s.id === subactivityId)?.name) ||
     (activityId && snapshot.activities.find((a) => a.id === activityId)?.name) ||
@@ -120,24 +113,34 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
     >
       <div className="flex flex-col gap-5">
         <p className="text-sm text-muted">Something you did, with no goal behind it: a run, 300 squats… Next time it’s one tap away.</p>
-        <Field label="What did you do?">
-          {(id) => (
-            <Select id={id} value={pick} onChange={(e) => choose(e.target.value)}>
-              <option value="">Choose…</option>
-              {cats.map((c) => (
-                <optgroup key={c.id} label={c.name}>
-                  <option value={`c:${c.id}`}>{c.name}</option>
-                  {snapshot.activities.filter((a) => a.categoryId === c.id && !a.archived).sort(bySort).flatMap((a) => [
-                    <option key={a.id} value={`a:${a.id}`}>{a.name}</option>,
-                    ...snapshot.subactivities.filter((x) => x.activityId === a.id && !x.archived).sort(bySort).map((x) => (
-                      <option key={x.id} value={`s:${x.id}`}>{`${a.name} › ${x.name}`}</option>
-                    )),
-                  ])}
-                </optgroup>
-              ))}
-            </Select>
-          )}
-        </Field>
+        <Level title="What did you do?">
+          {cats.map((c) => (
+            <Chip key={c.id} on={categoryId === c.id} color={c.color} onClick={() => { setCategoryId(c.id); setActivityId(''); setSubactivityId(''); }}>
+              {c.name}
+            </Chip>
+          ))}
+          <AddChip label="category" onAdd={async (n) => { const id = await store.createNode('category', null, n, CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length]); setCategoryId(id); setActivityId(''); setSubactivityId(''); }} />
+        </Level>
+        {categoryId && (
+          <Level title="Activity · optional">
+            {acts.map((a) => (
+              <Chip key={a.id} on={activityId === a.id} onClick={() => { setActivityId(activityId === a.id ? '' : a.id); setSubactivityId(''); }}>
+                {a.name}
+              </Chip>
+            ))}
+            <AddChip label="activity" onAdd={async (n) => { const id = await store.createNode('activity', categoryId, n); setActivityId(id); setSubactivityId(''); }} />
+          </Level>
+        )}
+        {activityId && (
+          <Level title="Subactivity · optional">
+            {subs.map((x) => (
+              <Chip key={x.id} on={subactivityId === x.id} onClick={() => setSubactivityId(subactivityId === x.id ? '' : x.id)}>
+                {x.name}
+              </Chip>
+            ))}
+            <AddChip label="subactivity" onAdd={async (n) => { const id = await store.createNode('subactivity', activityId, n); setSubactivityId(id); }} />
+          </Level>
+        )}
         <Field label="Day">{(id) => <Input id={id} type="date" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />}</Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="How much · optional">{(id) => <Input id={id} type="number" min={0} inputMode="decimal" placeholder="300" value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
@@ -167,5 +170,71 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         )}
       </div>
     </Sheet>
+  );
+}
+
+function Level({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</span>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Chip({ on, color, onClick, children }: { on: boolean; color?: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cx(
+        'inline-flex min-h-12 items-center gap-2 rounded-2xl border px-4 text-sm font-semibold transition-colors',
+        on ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface hover:bg-surface2',
+      )}
+    >
+      {color && <span className="h-3 w-3 shrink-0 rounded-full ring-2 ring-white/60" style={{ background: color }} />}
+      {children}
+    </button>
+  );
+}
+
+/** Ficha "+ New": se convierte en un campo para escribir el nombre. */
+function AddChip({ label, onAdd }: { label: string; onAdd: (name: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [err, setErr] = useState('');
+  if (!editing)
+    return (
+      <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl border border-dashed border-line px-4 text-sm font-semibold text-accent hover:bg-surface2">
+        <Icon name="plus" size={16} /> New
+      </button>
+    );
+  const add = async () => {
+    try {
+      await onAdd(name);
+      setEditing(false);
+      setName('');
+      setErr('');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not add.');
+    }
+  };
+  return (
+    <div className="flex w-full flex-col gap-1">
+      <div className="flex gap-2">
+        <Input
+          autoFocus
+          aria-label={`New ${label}`}
+          placeholder={`New ${label}`}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+        />
+        <Button variant="primary" onClick={add}>Add</Button>
+        <Button onClick={() => { setEditing(false); setName(''); setErr(''); }}>Cancel</Button>
+      </div>
+      {err && <p className="text-xs text-danger">{err}</p>}
+    </div>
   );
 }
