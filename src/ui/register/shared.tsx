@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { sortDayEntries } from '@/domain/entries';
 import { formatDuration, formatTime, plural } from '@/domain/format';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
@@ -121,6 +122,51 @@ export function DayList({ entries, date }: { entries: TimeEntry[]; date?: string
   const ui = useUI();
   // El sueño siempre arriba: si falta, queda pendiente para meterlo con un toque.
   const sleepPending = !!date && date <= todayKey() && !entries.some((e) => e.method === 'sleep');
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const sorted = sortDayEntries(entries);
+  const groups: { key: string; entries: TimeEntry[] }[] = [];
+  for (const e of sorted) {
+    const key = e.method === 'sleep' ? e.id : e.activityId ? `a:${e.activityId}` : `c:${e.categoryId}`;
+    const g = groups.find((x) => x.key === key);
+    if (g) g.entries.push(e);
+    else groups.push({ key, entries: [e] });
+  }
+  const row = (e: TimeEntry) => {
+    const subs = subsByEntry.get(e.id) ?? [];
+    const color = categoryColor(lookup, e.categoryId);
+    return (
+        <button
+          type="button"
+          onClick={() => openDetail(e.id)}
+          className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-left hover:bg-surface2"
+        >
+          <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{e.method === 'sleep' ? 'Sleep' : entryLabel(e, subs, lookup)}</span>
+            {(() => {
+              const range = e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : '';
+              const extra = subs.length > 1 ? subs.map((x) => lookup.subactivity.get(x.subactivityId)?.name).join(' · ') : '';
+              const goalName = e.goalId ? snapshot.goals.find((g) => g.id === e.goalId)?.name : '';
+              // Sin repetir: si el objetivo se llama igual que la actividad, no se muestra dos veces.
+              const goal = goalName && !sameName(goalName, entryLabel(e, subs, lookup)) ? goalName : '';
+              const line = [goal, extra, range].filter(Boolean).join(' · ');
+              return line ? <span className="block truncate text-xs tabular-nums text-muted">{line}</span> : null;
+            })()}
+          </span>
+          {e.method === 'sleep' ? (
+            <span className="flex shrink-0 flex-col items-end">
+              <span className="font-mono text-sm font-semibold tabular-nums">{formatDuration(e.durationSeconds)}</span>
+              <span className={cx('text-xs font-semibold', SLEEP_TONE[rateSleep(e.durationSeconds, e.sleepQuality).label])}>
+                {rateSleep(e.durationSeconds, e.sleepQuality).label}
+                {e.sleepQuality ? <span className="font-normal text-muted"> · {e.sleepQuality}/5</span> : null}
+              </span>
+            </span>
+          ) : (
+            <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{entryAmount(e, snapshot.goals)}</span>
+          )}
+        </button>
+    );
+  };
   if (!entries.length && !sleepPending) return <Empty>No entries on this day.</Empty>;
   return (
     <ul className="flex flex-col gap-2">
@@ -142,41 +188,45 @@ export function DayList({ entries, date }: { entries: TimeEntry[]; date?: string
           </button>
         </li>
       )}
-      {sortDayEntries(entries).map((e) => {
-        const subs = subsByEntry.get(e.id) ?? [];
-        const color = categoryColor(lookup, e.categoryId);
+      {groups.map((grp) => {
+        if (grp.entries.length === 1) return <li key={grp.entries[0].id}>{row(grp.entries[0])}</li>;
+        // Varios registros de la misma actividad: una barrita con el total que se despliega.
+        const first = grp.entries[0];
+        const color = categoryColor(lookup, first.categoryId);
+        const title = (first.activityId && lookup.activity.get(first.activityId)?.name) || lookup.category.get(first.categoryId)?.name || '—';
+        const secs = grp.entries.reduce((a, e) => a + e.durationSeconds, 0);
+        const byUnit = new Map<string, number>();
+        for (const e of grp.entries) {
+          const g = e.goalId ? snapshot.goals.find((x) => x.id === e.goalId) : undefined;
+          for (const [id, v] of Object.entries(e.measures ?? {})) {
+            const u = g?.metrics?.find((m) => m.id === id)?.unit;
+            if (u && v > 0) byUnit.set(u, (byUnit.get(u) ?? 0) + v);
+          }
+        }
+        const total = [secs ? formatDuration(secs) : '', ...[...byUnit].map(([u, v]) => `${formatAmount(v)} ${u}`)].filter(Boolean).join(' · ') || plural(grp.entries.length, 'time');
+        const isOpen = open.has(grp.key);
         return (
-          <li key={e.id}>
+          <li key={grp.key} className="flex flex-col gap-1.5">
             <button
               type="button"
-              onClick={() => openDetail(e.id)}
+              aria-expanded={isOpen}
+              onClick={() => setOpen((o) => { const n = new Set(o); if (n.has(grp.key)) n.delete(grp.key); else n.add(grp.key); return n; })}
               className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-left hover:bg-surface2"
             >
               <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{e.method === 'sleep' ? 'Sleep' : entryLabel(e, subs, lookup)}</span>
-                {(() => {
-                  const range = e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : '';
-                  const extra = subs.length > 1 ? subs.map((x) => lookup.subactivity.get(x.subactivityId)?.name).join(' · ') : '';
-                  const goalName = e.goalId ? snapshot.goals.find((g) => g.id === e.goalId)?.name : '';
-                  // Sin repetir: si el objetivo se llama igual que la actividad, no se muestra dos veces.
-                  const goal = goalName && !sameName(goalName, entryLabel(e, subs, lookup)) ? goalName : '';
-                  const line = [goal, extra, range].filter(Boolean).join(' · ');
-                  return line ? <span className="block truncate text-xs tabular-nums text-muted">{line}</span> : null;
-                })()}
-              </span>
-              {e.method === 'sleep' ? (
-                <span className="flex shrink-0 flex-col items-end">
-                  <span className="font-mono text-sm font-semibold tabular-nums">{formatDuration(e.durationSeconds)}</span>
-                  <span className={cx('text-xs font-semibold', SLEEP_TONE[rateSleep(e.durationSeconds, e.sleepQuality).label])}>
-                    {rateSleep(e.durationSeconds, e.sleepQuality).label}
-                    {e.sleepQuality ? <span className="font-normal text-muted"> · {e.sleepQuality}/5</span> : null}
-                  </span>
+                <span className="block truncate text-sm font-semibold">{title}</span>
+                <span className="block truncate text-xs text-muted">
+                  {[...new Set(grp.entries.map((e) => {
+                    const l = entryLabel(e, subsByEntry.get(e.id) ?? [], lookup);
+                    return l !== title ? l : (e.goalId && snapshot.goals.find((g) => g.id === e.goalId)?.name) || '';
+                  }).filter((n) => n && n !== title))].join(' · ') || plural(grp.entries.length, 'entry', 'entries')}
                 </span>
-              ) : (
-                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{entryAmount(e, snapshot.goals)}</span>
-              )}
+              </span>
+              <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{total}</span>
+              <Icon name="down" size={16} className={cx('shrink-0 text-muted transition-transform', isOpen && 'rotate-180')} />
             </button>
+            {isOpen && <ul className="ml-4 flex flex-col gap-1.5 border-l border-line pl-2">{grp.entries.map((e) => <li key={e.id}>{row(e)}</li>)}</ul>}
           </li>
         );
       })}
