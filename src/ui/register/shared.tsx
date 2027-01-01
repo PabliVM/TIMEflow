@@ -3,22 +3,12 @@
 import { sortDayEntries } from '@/domain/entries';
 import { formatDuration, formatTime, plural } from '@/domain/format';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
-import type { Lookup } from '@/domain/hierarchy';
 import { formatAmount, measuresText } from '@/domain/goals';
 import { rateSleep, SLEEP_TONE } from '@/domain/sleep';
-import type { EntrySubactivity, Goal, TimeEntry } from '@/domain/types';
+import type { Goal, TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { Dot, Empty, cx } from '../primitives';
 import { useUI } from '../ui-context';
-
-/** Nombre a mostrar: si el registro es de un objetivo y no tiene actividad, el nombre del objetivo. */
-export function displayLabel(e: TimeEntry, subs: EntrySubactivity[], lookup: Lookup, goals: Goal[]): string {
-  if (e.goalId && !e.activityId && !subs.length) {
-    const g = goals.find((x) => x.id === e.goalId);
-    if (g) return g.name;
-  }
-  return entryLabel(e, subs, lookup);
-}
 
 /** Barra de color del registro de sueño con "zzz". */
 export const SleepBar = ({ color, className }: { color: string; className?: string }) => (
@@ -43,7 +33,7 @@ export function EntryChip({ entry }: { entry: TimeEntry }) {
   const { openDetail } = useUI();
   const amount = entryAmount(entry, snapshot.goals);
   const color = categoryColor(lookup, entry.categoryId);
-  const label = displayLabel(entry, subsByEntry.get(entry.id) ?? [], lookup, snapshot.goals);
+  const label = entryLabel(entry, subsByEntry.get(entry.id) ?? [], lookup);
   return (
     <button
       type="button"
@@ -150,11 +140,12 @@ export function DayList({ entries }: { entries: TimeEntry[] }) {
             >
               {e.method === 'sleep' ? <SleepBar color={color} className="h-9 w-4" /> : <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{e.method === 'sleep' ? 'Sleep' : displayLabel(e, subs, lookup, snapshot.goals)}</span>
+                <span className="block truncate text-sm font-semibold">{e.method === 'sleep' ? 'Sleep' : entryLabel(e, subs, lookup)}</span>
                 {(() => {
                   const range = e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : '';
                   const extra = subs.length > 1 ? subs.map((x) => lookup.subactivity.get(x.subactivityId)?.name).join(' · ') : '';
-                  const line = [extra, range].filter(Boolean).join(' · ');
+                  const goal = e.goalId ? snapshot.goals.find((g) => g.id === e.goalId)?.name : '';
+                  const line = [goal, extra, range].filter(Boolean).join(' · ');
                   return line ? <span className="block truncate text-xs tabular-nums text-muted">{line}</span> : null;
                 })()}
               </span>
