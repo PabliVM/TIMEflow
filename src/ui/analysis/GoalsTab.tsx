@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDate, formatDayLong, formatDuration, formatPercent, plural } from '@/domain/format';
-import { formatAmount, GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, milestoneCount, primaryMetric, TEN_THOUSAND_HOURS } from '@/domain/goals';
+import { formatAmount, GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, milestoneCount, primaryMetric, TEN_THOUSAND_HOURS, childGoalsOf, parentGoalOf } from '@/domain/goals';
 import type { GoalProgress } from '@/domain/goals';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
 import { uuid } from '@/domain/ids';
@@ -47,6 +47,8 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
   const ui = useUI();
   const today = useToday();
   const links = snapshot.goalLinks.filter((l) => l.goalId === goal.id);
+  const parent = parentGoalOf(goal.id, snapshot.goalLinks, snapshot.goals);
+  const children = childGoalsOf(goal.id, snapshot.goalLinks, snapshot.goals);
   const p = goalProgress(goal, links, snapshot.entries, subsByEntry);
   const cumulative = useMemo(() => {
     let acc = 0;
@@ -81,6 +83,7 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
           <span>{GOAL_TYPE_LABEL[goal.type]}</span>
           {goal.categoryId && <span>· {lookup.category.get(goal.categoryId)?.name}</span>}
           <span>· since {formatDate(goal.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          {parent && <span className="font-semibold text-accent">· part of {parent.name}</span>}
         </div>
         {goal.description && <p className="text-sm">{goal.description}</p>}
 
@@ -128,6 +131,24 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
                 </AreaChart>
               </ResponsiveContainer>
             </div>
+          </Card>
+        )}
+
+        {children.length > 0 && (
+          <Card title="Tracked here">
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {children.map((c) => {
+                const n = snapshot.entries.filter((e) => e.goalId === c.id).length;
+                return (
+                  <li key={c.id} className="flex items-center gap-2">
+                    <Icon name="target" size={14} className="shrink-0 text-accent" />
+                    <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+                    <span className="shrink-0 tabular-nums text-muted">{plural(n, 'time')}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-2 text-xs text-muted">Everything logged in these tracks counts toward this goal.</p>
           </Card>
         )}
 

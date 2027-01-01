@@ -89,8 +89,9 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
     }
     const measures = Object.fromEntries(metrics.map((m) => [m.id, amountOf(m.id) ?? 0]).filter(([, v]) => (v as number) > 0));
     const hasAmounts = Object.keys(measures).length > 0;
-    if (!parsed && !hasAmounts) return setErrors([metrics.length ? 'Enter how long, or how much you did.' : 'Enter how long you spent.']);
-    const errs = validateEntry({ categoryId, durationSeconds: parsed, subactivities: [], allowZeroDuration: hasAmounts });
+    const countsTimes = goal.type === 'log' || goal.type === 'frequency';
+    if (!parsed && !hasAmounts && !countsTimes) return setErrors([metrics.length ? 'Enter how long, or how much you did.' : 'Enter how long you spent.']);
+    const errs = validateEntry({ categoryId, durationSeconds: parsed, subactivities: [], allowZeroDuration: hasAmounts || countsTimes });
     if (errs.length) return setErrors(errs);
     const t = nowIso();
     const entry: TimeEntry = {
@@ -136,7 +137,9 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
       footer={
         <>
           <Button className="flex-1" onClick={close}>Cancel</Button>
-          <Button className="flex-[2]" variant="primary" onClick={save} disabled={busy}>Save</Button>
+          <Button className="flex-[2]" variant="primary" icon={goal.type === 'log' || goal.type === 'frequency' ? 'check' : undefined} onClick={save} disabled={busy}>
+            {goal.type === 'log' || goal.type === 'frequency' ? 'Done' : 'Save'}
+          </Button>
         </>
       }
     >
@@ -241,7 +244,7 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
         )}
 
         <div className="flex flex-col gap-2">
-          <Field label={metrics.length ? 'Time · optional' : 'Time'} hint={parsed ? `= ${formatDuration(parsed)}` : 'H:MM · e.g. 45 → 0:45'}>
+          <Field label={metrics.length || goal.type === 'log' || goal.type === 'frequency' ? 'Time · optional' : 'Time'} hint={parsed ? `= ${formatDuration(parsed)}` : 'H:MM · e.g. 45 → 0:45'}>
             {(id) => (
               <Input
                 id={id}

@@ -119,6 +119,7 @@ export function mergeIntoRemote(remote: Snapshot, local: Snapshot): { merged: Sn
     add('goalLinks', {
       ...l,
       categoryId: l.categoryId && (cat.get(l.categoryId) ?? l.categoryId),
+      childGoalId: l.childGoalId,
       activityId: l.activityId && (act.get(l.activityId) ?? l.activityId),
       subactivityId: l.subactivityId && (sub.get(l.subactivityId) ?? l.subactivityId),
     });

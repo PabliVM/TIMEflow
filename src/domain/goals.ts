@@ -1,4 +1,5 @@
 import { subactivitySeconds } from './entries';
+import { startOfMonth, startOfWeek } from './time';
 import type { EntrySubactivity, Goal, GoalLink, GoalMetric, TimeEntry } from './types';
 
 export interface Contribution {
@@ -27,6 +28,8 @@ export function goalContribution(goal: Goal, links: GoalLink[], entry: TimeEntry
     } else if (l.activityId && entry.activityId === l.activityId) {
       matched = full = true;
     } else if (l.categoryId && !l.activityId && entry.categoryId === l.categoryId) {
+      matched = full = true;
+    } else if (l.childGoalId && entry.goalId === l.childGoalId) {
       matched = full = true;
     }
   }
@@ -80,7 +83,7 @@ export function goalProgress(
 export const TEN_THOUSAND_HOURS = 10000 * 3600;
 
 export const GOAL_STATUS_LABEL = { pending: 'Pending', in_progress: 'In progress', achieved: 'Achieved' } as const;
-export const GOAL_TYPE_LABEL = { time: 'Time', frequency: 'Frequency', result: 'Outcome', log: 'Just track', amount: 'Amount' } as const;
+export const GOAL_TYPE_LABEL = { time: 'Time', frequency: 'Sessions', result: 'Outcome', log: 'Just track', amount: 'Amount' } as const;
 
 /** Objetivos con meta numérica (tiempo o sesiones). */
 export const hasNumericTarget = (g: Goal) => g.type === 'time' || g.type === 'frequency' || g.type === 'amount';
@@ -186,3 +189,40 @@ export function goalMetrics(goal: Goal): GoalMetric[] {
 export function metricTotal(goal: Goal, entries: TimeEntry[], metricId: string): number {
   return entries.reduce((a, e) => a + (e.goalId === goal.id ? (e.measures?.[metricId] ?? 0) : 0), 0);
 }
+
+export interface CadenceStatus {
+  count: number;
+  times: number;
+  per: 'day' | 'week' | 'month';
+  met: boolean;
+  /** "Today", "This week" o "This month". */
+  label: string;
+}
+
+/** Veces hechas en el periodo actual frente a la frecuencia marcada (si hay). */
+export function cadenceStatus(goal: Goal, days: Map<string, GoalDay>, today: string, weekStartsOn: 0 | 1): CadenceStatus | null {
+  const c = goal.cadence;
+  if (!c || !(c.times > 0)) return null;
+  const start = c.per === 'day' ? today : c.per === 'week' ? startOfWeek(today, weekStartsOn) : startOfMonth(today);
+  let count = 0;
+  for (const [d, v] of days) if (d >= start && d <= today) count += v.entries.length;
+  const label = c.per === 'day' ? 'Today' : c.per === 'week' ? 'This week' : 'This month';
+  return { count, times: c.times, per: c.per, met: count >= c.times, label };
+}
+
+/** Veces (registros) en total y desde una fecha. */
+export function timesSince(days: Map<string, GoalDay>, from?: string): number {
+  let n = 0;
+  for (const [d, v] of days) if (!from || d >= from) n += v.entries.length;
+  return n;
+}
+
+/** Objetivo al que está vinculado un seguimiento (Just track), si lo hay. */
+export const parentGoalOf = (goalId: string, links: GoalLink[], goals: Goal[]) => {
+  const l = links.find((x) => x.childGoalId === goalId);
+  return l ? goals.find((g) => g.id === l.goalId) : undefined;
+};
+
+/** Seguimientos vinculados a un objetivo. */
+export const childGoalsOf = (goalId: string, links: GoalLink[], goals: Goal[]) =>
+  links.filter((l) => l.goalId === goalId && l.childGoalId).map((l) => goals.find((g) => g.id === l.childGoalId)).filter((g): g is Goal => !!g);

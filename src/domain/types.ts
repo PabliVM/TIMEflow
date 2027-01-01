@@ -83,6 +83,8 @@ export interface Goal extends Base {
   plan?: GoalPlan;
   week?: WeekPlan;
   metrics?: GoalMetric[];
+  /** Frecuencia opcional de un "Just track": N veces por día, semana o mes. */
+  cadence?: { times: number; per: 'day' | 'week' | 'month' };
   /** Categoría y actividad con que se registra desde el objetivo (no cambia lo que cuenta). */
   logCategoryId?: ID;
   logActivityId?: ID;
@@ -155,6 +157,8 @@ export interface GoalLink {
   goalId: ID;
   /** Categoría completa (cuenta todo lo registrado en ella). */
   categoryId?: ID;
+  /** Seguimiento (Just track) vinculado: sus registros cuentan en este objetivo. */
+  childGoalId?: ID;
   activityId?: ID;
   subactivityId?: ID;
 }

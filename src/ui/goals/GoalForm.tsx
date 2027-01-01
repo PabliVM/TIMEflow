@@ -13,7 +13,8 @@ import { MetricEditor } from './Metrics';
 import { MilestoneEditor } from './Milestones';
 
 export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClose: () => void; onSaved?: (id: string) => void }) {
-  const { snapshot, saveGoal } = useStore();
+  const { snapshot, saveGoal, setGoalParent } = useStore();
+  const [parentId, setParentId] = useState(() => (goalId ? (snapshot.goalLinks.find((l) => l.childGoalId === goalId)?.goalId ?? '') : ''));
   const ui = useUI();
   const existing = goalId ? snapshot.goals.find((g) => g.id === goalId) : undefined;
   const [g, setG] = useState<Goal>(
@@ -23,8 +24,8 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
         archived: false, showTenThousand: false, createdAt: nowIso(), updatedAt: nowIso(),
       },
   );
-  const [links, setLinks] = useState<{ categoryId?: string; activityId?: string; subactivityId?: string }[]>(() =>
-    snapshot.goalLinks.filter((l) => l.goalId === goalId).map(({ categoryId, activityId, subactivityId }) => ({ categoryId, activityId, subactivityId })),
+  const [links, setLinks] = useState<{ categoryId?: string; activityId?: string; subactivityId?: string; childGoalId?: string }[]>(() =>
+    snapshot.goalLinks.filter((l) => l.goalId === goalId).map(({ categoryId, activityId, subactivityId, childGoalId }) => ({ categoryId, activityId, subactivityId, childGoalId })),
   );
   const [error, setError] = useState('');
   const set = (p: Partial<Goal>) => setG((x) => ({ ...x, ...p }));
@@ -56,6 +57,7 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
       }
       const numeric = g.type === 'time' || g.type === 'frequency' || g.type === 'amount';
       await saveGoal({ ...g, completedAt, milestones, metrics, primaryMetricId, targetValue: numeric ? g.targetValue : undefined }, links);
+      if (g.type === 'log') await setGoalParent(g.id, parentId || null);
       ui.toast('Goal saved');
       onSaved?.(g.id);
       onClose();
@@ -141,7 +143,50 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
             </Field>
           </div>
         )}
-        {g.type === 'log' && <p className="-mt-2 text-xs text-muted">No target or minimum: just log what you do each day and see which days you worked on it.</p>}
+        {g.type === 'log' && (
+          <div className="-mt-1 flex flex-col gap-3">
+            <p className="text-xs text-muted">No target needed: log each time you do it (time is optional) and see how many times, which days and your streak.</p>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">How often · optional</span>
+              <div className="flex items-center gap-2">
+                <Input
+                  aria-label="Times"
+                  type="number"
+                  min={1}
+                  inputMode="numeric"
+                  placeholder="—"
+                  className="w-20 text-center"
+                  value={g.cadence?.times ?? ''}
+                  onChange={(e) => {
+                    const n = Math.round(Number(e.target.value));
+                    set({ cadence: e.target.value === '' || !(n > 0) ? undefined : { times: n, per: g.cadence?.per ?? 'week' } });
+                  }}
+                />
+                <span className="text-sm text-muted">times per</span>
+                <Select
+                  aria-label="Per"
+                  className="w-auto"
+                  value={g.cadence?.per ?? 'week'}
+                  disabled={!g.cadence}
+                  onChange={(e) => g.cadence && set({ cadence: { ...g.cadence, per: e.target.value as 'day' | 'week' | 'month' } })}
+                >
+                  <option value="day">day</option>
+                  <option value="week">week</option>
+                  <option value="month">month</option>
+                </Select>
+              </div>
+              <p className="text-xs text-muted">e.g. gym 4 times per week. Leave empty to just count.</p>
+            </div>
+            <Field label="Part of a goal · optional" hint="What you log here also counts toward that goal.">
+              {(id) => (
+                <Select id={id} value={parentId} onChange={(e) => setParentId(e.target.value)}>
+                  <option value="">None</option>
+                  {snapshot.goals.filter((x) => x.id !== g.id && !x.archived && x.type !== 'log').map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </Select>
+              )}
+            </Field>
+          </div>
+        )}
         {(g.type === 'time' || g.type === 'frequency') && (
           <Field label={targetUnit}>
             {(id) => (

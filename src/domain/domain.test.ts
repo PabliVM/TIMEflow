@@ -257,3 +257,35 @@ test('medidas sin duplicados y total histórico', async () => {
   const es = [entry({ id: 'a', goalId: 'g', measures: { p: 20 } }), entry({ id: 'b', goalId: 'g', measures: { p: 30 } }), entry({ id: 'c', measures: { p: 99 } })];
   assert.equal(metricTotal(g, es, 'p'), 50);
 });
+
+test('just track: veces y frecuencia por periodo', async () => {
+  const { goalDays, cadenceStatus, timesSince } = await import('./goals');
+  const g: Goal = {
+    id: 'g', name: 'Gym', description: '', type: 'log', startDate: '2026-01-01', status: 'in_progress', archived: false, showTenThousand: false,
+    createdAt: T, updatedAt: T, cadence: { times: 4, per: 'week' },
+  };
+  const es = [
+    entry({ id: 'a', date: '2026-12-21', durationSeconds: 0, goalId: 'g' }),
+    entry({ id: 'b', date: '2026-12-28', durationSeconds: 0, goalId: 'g' }),
+    entry({ id: 'c', date: '2026-12-30', durationSeconds: 3600, goalId: 'g' }),
+    entry({ id: 'd', date: '2026-12-30', durationSeconds: 0, goalId: 'g' }),
+  ];
+  const days = goalDays(g, [], es, new Map());
+  assert.equal(timesSince(days), 4);
+  assert.equal(timesSince(days, '2026-12-28'), 3);
+  assert.deepEqual(cadenceStatus(g, days, '2026-12-31', 1), { count: 3, times: 4, per: 'week', met: false, label: 'This week' });
+  assert.equal(cadenceStatus({ ...g, cadence: { times: 2, per: 'day' } }, days, '2026-12-30', 1)!.met, true);
+});
+
+test('just track vinculado a un objetivo: sus registros cuentan en el objetivo', async () => {
+  const { goalProgress, parentGoalOf, childGoalsOf } = await import('./goals');
+  const parent: Goal = { id: 'p', name: 'Half marathon', description: '', type: 'frequency', targetValue: 40, startDate: '2026-01-01', status: 'in_progress', archived: false, showTenThousand: false, createdAt: T, updatedAt: T };
+  const child: Goal = { ...parent, id: 'c', name: 'Running', type: 'log', targetValue: undefined };
+  const links = [{ id: 'l', goalId: 'p', childGoalId: 'c' }];
+  const es = [entry({ id: 'a', goalId: 'c', durationSeconds: 0 }), entry({ id: 'b', goalId: 'c', durationSeconds: 1800 }), entry({ id: 'x' })];
+  const p = goalProgress(parent, links, es, new Map());
+  assert.equal(p.count, 2);
+  assert.equal(p.seconds, 1800);
+  assert.equal(parentGoalOf('c', links, [parent, child])?.name, 'Half marathon');
+  assert.deepEqual(childGoalsOf('p', links, [parent, child]).map((g) => g.name), ['Running']);
+});

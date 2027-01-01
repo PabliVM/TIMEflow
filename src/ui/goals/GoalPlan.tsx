@@ -25,6 +25,16 @@ export function PacePill({ onTrack }: { onTrack: boolean }) {
 }
 
 
+/** Frecuencia de un Just track: "Done" o "2 to go" en el periodo actual. */
+export function CadencePill({ count, times }: { count: number; times: number }) {
+  const met = count >= times;
+  return (
+    <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold', met ? 'bg-accent/15 text-accent' : 'bg-surface2 text-muted')}>
+      {met ? 'Done' : `${times - count} to go`}
+    </span>
+  );
+}
+
 /** Ritmo necesario vs. hecho esta semana (objetivos de tiempo o frecuencia con fecha). */
 export function PaceSummary({ goal }: { goal: Goal }) {
   const { snapshot, subsByEntry } = useStore();

@@ -35,6 +35,8 @@ interface StoreValue {
   moveNode(kind: NodeKind, id: string, dir: -1 | 1): Promise<void>;
   saveGoal(goal: Goal, links: Omit<GoalLink, 'id' | 'goalId'>[]): Promise<void>;
   setGoalMilestones(goalId: string, milestones: Milestone[]): Promise<void>;
+  /** Vincula un seguimiento a un objetivo (o lo desvincula con null). */
+  setGoalParent(childId: string, parentId: string | null): Promise<void>;
   updateGoal(goalId: string, patch: Partial<Goal>): Promise<void>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
   startTimer(draft: EntryDraft, mode: TimerMode, plannedSeconds?: number): Promise<void>;
@@ -241,6 +243,15 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
         const goal = current().goals.find((g) => g.id === goalId);
         if (!goal) return;
         await commit([{ type: 'put', store: 'goals', value: { ...goal, ...patch, id: goal.id, updatedAt: nowIso() } }]);
+      },
+      async setGoalParent(childId: string, parentId: string | null) {
+        const s = current();
+        const old = s.goalLinks.filter((l) => l.childGoalId === childId);
+        if (old.length === 1 && old[0].goalId === parentId) return;
+        await commit([
+          ...old.map((l): Op => ({ type: 'delete', store: 'goalLinks', key: l.id })),
+          ...(parentId && parentId !== childId ? [{ type: 'put', store: 'goalLinks', value: { id: uuid(), goalId: parentId, childGoalId: childId } } as Op] : []),
+        ]);
       },
       async setGoalMilestones(goalId: string, milestones: Milestone[]) {
         const goal = current().goals.find((g) => g.id === goalId);
