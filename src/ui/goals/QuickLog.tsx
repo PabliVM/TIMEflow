@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { validateEntry } from '@/domain/entries';
+import { computeRange, validateEntry } from '@/domain/entries';
 import { formatDuration, maskClockInput, parseClockInput } from '@/domain/format';
 import { bySort } from '@/domain/hierarchy';
 import { formatAmount, goalMetrics, metricTotal } from '@/domain/goals';
@@ -75,6 +75,10 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
   };
   const pending = (goal.milestones ?? []).filter((m) => !m.achievedAt);
   const parsed = parseClockInput(dur);
+  // Hora de inicio y fin opcionales (para saber a qué horas lo haces).
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const range = start && end ? computeRange(date, start, end) : null;
   const close = () => ui.openQuickLog(null);
   const needsCategory = !categoryId;
   const cats = snapshot.categories.filter((c) => !c.archived).sort(bySort);
@@ -93,8 +97,11 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
     const measures = Object.fromEntries(metrics.map((m) => [m.id, amountOf(m.id) ?? 0]).filter(([, v]) => (v as number) > 0));
     const hasAmounts = Object.keys(measures).length > 0;
     const countsTimes = goal.type === 'log' || goal.type === 'frequency';
-    if (!parsed && !hasAmounts && !countsTimes) return setErrors([metrics.length ? 'Enter how long, or how much you did.' : 'Enter how long you spent.']);
-    const errs = validateEntry({ categoryId, durationSeconds: parsed, subactivities: [], allowZeroDuration: hasAmounts || countsTimes });
+    if ((start || end) && !range) return setErrors(['Enter both start and end times (different), or leave them empty.']);
+    const seconds = parsed || range?.seconds || 0;
+    if (range && parsed && parsed > range.seconds) return setErrors(['Time can’t exceed the time between start and end.']);
+    if (!seconds && !hasAmounts && !countsTimes) return setErrors([metrics.length ? 'Enter how long, or how much you did.' : 'Enter how long you spent.']);
+    const errs = validateEntry({ categoryId, durationSeconds: seconds, subactivities: [], allowZeroDuration: hasAmounts || countsTimes });
     if (errs.length) return setErrors(errs);
     const t = nowIso();
     const entry: TimeEntry = {
@@ -102,8 +109,10 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
       date,
       categoryId: categoryId!,
       activityId,
-      durationSeconds: parsed,
-      method: 'duration',
+      durationSeconds: seconds,
+      method: range ? 'range' : 'duration',
+      startAt: range?.startAt,
+      endAt: range?.endAt,
       goalId: goal.id,
       measures: hasAmounts ? measures : undefined,
       notes: notes.trim(),
@@ -295,7 +304,12 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
         )}
 
         <div className="flex flex-col gap-2">
-          <Field label={metrics.length || goal.type === 'log' || goal.type === 'frequency' ? 'Time · optional' : 'Time'} hint={parsed ? `= ${formatDuration(parsed)}` : 'H:MM · e.g. 45 → 0:45'}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Start · optional">{(id) => <Input id={id} type="time" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
+            <Field label="End · optional">{(id) => <Input id={id} type="time" value={end} onChange={(e) => setEnd(e.target.value)} />}</Field>
+          </div>
+          {range && !parsed && <p className="-mt-1 text-xs text-muted">= {formatDuration(range.seconds)}</p>}
+          <Field label={range || metrics.length || goal.type === 'log' || goal.type === 'frequency' ? 'Time · optional' : 'Time'} hint={parsed ? `= ${formatDuration(parsed)}` : range ? 'Leave empty to use start–end.' : 'H:MM · e.g. 45 → 0:45'}>
             {(id) => (
               <Input
                 id={id}
