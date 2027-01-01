@@ -84,7 +84,10 @@ export function EntryDetail() {
             {!!e.pausedSeconds && <span className="text-muted"> · paused {formatDuration(e.pausedSeconds)}</span>}
           </Row>
         )}
-        <Row label="Method">{METHOD_LABEL[e.method]}</Row>
+        <Row label="Method">
+          {/* Sin tiempo: es un conteo (páginas, veces…). Con tiempo y cantidad: las dos cosas. */}
+          {e.durationSeconds ? `${METHOD_LABEL[e.method]}${e.measures && Object.keys(e.measures).length ? ' + count' : ''}` : 'Count'}
+        </Row>
         {subs.length > 0 && (
           <Row label="Subactivities">
             <ul className="flex flex-col gap-1">
