@@ -14,8 +14,24 @@ const KINDS: { kind: GoalKpi['kind']; label: string }[] = [
   { kind: 'best', label: 'Best' },
 ];
 
+/** KPIs que tienen sentido según lo que mide el objetivo. */
+function suggestKpis(metrics: GoalMetric[]): { label: string; kpi: Omit<GoalKpi, 'id'> }[] {
+  const out: { label: string; kpi: Omit<GoalKpi, 'id'> }[] = [{ label: 'Days per week', kpi: { kind: 'days_week' } }];
+  for (const m of metrics.filter((x) => x.name.trim())) {
+    const u = m.unit.toLowerCase();
+    if (m.agg === 'max' || /kg|lb/.test(u)) out.push({ label: `Best ${m.name.toLowerCase()}`, kpi: { kind: 'best', metricId: m.id } });
+    else if (/page|p[aá]g/.test(u)) out.push({ label: `${m.name} per day`, kpi: { kind: 'per_day', metricId: m.id } }, { label: `${m.name} per week`, kpi: { kind: 'per_week', metricId: m.id } });
+    else if (/km|mi|rep|set/.test(u)) out.push({ label: `${m.name} per week`, kpi: { kind: 'per_week', metricId: m.id } }, { label: `Best ${m.name.toLowerCase()}`, kpi: { kind: 'best', metricId: m.id } });
+    else out.push({ label: `${m.name} per day`, kpi: { kind: 'per_day', metricId: m.id } });
+  }
+  out.push({ label: 'Time per day', kpi: { kind: 'per_day' } }, { label: 'Time per week', kpi: { kind: 'per_week' } });
+  return out;
+}
+
 /** KPIs del objetivo: qué número quieres vigilar y tu meta para él. */
 export function KpiEditor({ value, metrics, onChange }: { value: GoalKpi[]; metrics: GoalMetric[]; onChange: (v: GoalKpi[]) => void }) {
+  const has = (k: Omit<GoalKpi, 'id'>) => value.some((x) => x.kind === k.kind && (x.metricId ?? '') === (k.metricId ?? '') );
+  const suggested = suggestKpis(metrics).filter((s) => !has(s.kpi));
   const patch = (id: string, p: Partial<GoalKpi>) => onChange(value.map((k) => (k.id === id ? { ...k, ...p } : k)));
   return (
     <div className="flex flex-col gap-2">
@@ -46,10 +62,18 @@ export function KpiEditor({ value, metrics, onChange }: { value: GoalKpi[]; metr
           </div>
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...value, { id: uuid(), kind: 'per_day', metricId: metrics[0]?.id }])}
-        className="min-h-9 self-start rounded-full border border-dashed border-line px-3 text-xs text-muted hover:text-fg">
-        + KPI
-      </button>
+      <div className="flex flex-wrap gap-2">
+        {suggested.map((s) => (
+          <button key={s.label} type="button" onClick={() => onChange([...value, { id: uuid(), ...s.kpi }])}
+            className="min-h-9 rounded-full border border-dashed border-accent/50 px-3 text-xs font-semibold text-accent hover:bg-surface2">
+            + {s.label}
+          </button>
+        ))}
+        <button type="button" onClick={() => onChange([...value, { id: uuid(), kind: 'per_day', metricId: metrics[0]?.id }])}
+          className="min-h-9 rounded-full border border-dashed border-line px-3 text-xs text-muted hover:text-fg">
+          + KPI
+        </button>
+      </div>
     </div>
   );
 }

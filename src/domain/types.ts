@@ -80,6 +80,8 @@ export interface Goal extends Base {
   milestones?: Milestone[];
   /** Punto de partida descrito por el usuario. */
   baseline?: string;
+  /** Respuestas para planificar: días/semana, qué días (0=lun), minutos por sesión, notas. */
+  planPrefs?: { daysPerWeek?: number; days?: number[]; minutes?: number; notes?: string };
   plan?: GoalPlan;
   week?: WeekPlan;
   metrics?: GoalMetric[];

@@ -109,6 +109,26 @@ function PlanView({ plan, onLog }: { plan: Plan; onLog?: (activityId?: string) =
   );
 }
 
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function Ask({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
+    </div>
+  );
+}
+
+function Pick({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick}
+      className={cx('min-h-10 min-w-10 rounded-full border px-3 text-sm font-semibold', on ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface')}>
+      {children}
+    </button>
+  );
+}
+
 /** Plan del objetivo: ritmo, plan guardado y generación con IA desde el punto de partida. */
 export function GoalPlanCard({ goal, onClose }: { goal: Goal; onClose: () => void }) {
   const store = useStore();
@@ -116,12 +136,22 @@ export function GoalPlanCard({ goal, onClose }: { goal: Goal; onClose: () => voi
   const ui = useUI();
   const today = useToday();
   const [baseline, setBaseline] = useState(goal.baseline ?? '');
+  const [prefs, setPrefs] = useState(goal.planPrefs ?? {});
+  const pace = goalPace(goal, snapshot.goalLinks.filter((l) => l.goalId === goal.id), snapshot.entries, subsByEntry, today, snapshot.settings.weekStartsOn);
+  /** Lo que se manda a la IA: tus respuestas + punto de partida. */
+  const brief = () =>
+    [
+      prefs.daysPerWeek ? `I can do it ${prefs.daysPerWeek} days a week${prefs.days?.length ? ` (${prefs.days.map((d) => DAYS[d]).join(', ')})` : ''}.` : '',
+      prefs.minutes ? `About ${prefs.minutes} minutes per session.` : '',
+      baseline.trim() ? `Starting point: ${baseline.trim()}` : '',
+      prefs.notes?.trim() ? `Also: ${prefs.notes.trim()}` : '',
+    ].filter(Boolean).join(' ');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<{ plan: Plan; milestones: PlanResponse['milestones'] } | null>(null);
 
   const generate = async () => {
-    if (!baseline.trim()) return setError('Describe your starting point first.');
+    if (!prefs.daysPerWeek && !baseline.trim()) return setError('Answer at least how many days a week you can do it.');
     setBusy(true);
     setError('');
     try {
@@ -138,14 +168,14 @@ export function GoalPlanCard({ goal, onClose }: { goal: Goal; onClose: () => voi
           targetValue: goal.type === 'time' && goal.targetValue ? Math.round(goal.targetValue / 3600) : goal.targetValue,
           startDate: goal.startDate,
           targetDate: goal.targetDate,
-          baseline: baseline.trim(),
+          baseline: brief(),
           milestones: (goal.milestones ?? []).map((m) => ({ name: m.name, achieved: !!m.achievedAt })),
         },
         progress: { hours: Math.round((p.seconds / 3600) * 10) / 10, sessions: p.count },
         activities,
       });
       setDraft({ plan: toPlan(res, (id) => lookup.activity.has(id)), milestones: res.milestones });
-      if (baseline.trim() !== (goal.baseline ?? '')) await store.updateGoal(goal.id, { baseline: baseline.trim() });
+      await store.updateGoal(goal.id, { baseline: baseline.trim(), planPrefs: prefs });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Couldn’t create a plan.');
     } finally {
@@ -205,10 +235,40 @@ export function GoalPlanCard({ goal, onClose }: { goal: Goal; onClose: () => voi
 
         {!draft && (
           <div className="flex flex-col gap-2">
-            <Field label="Starting point" hint="Where you are today: level, experience, time you can spend. The plan starts from here.">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">A few questions for your plan</span>
+            <Ask label="How many days a week can you do it?">
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                <Pick key={n} on={prefs.daysPerWeek === n} onClick={() => setPrefs({ ...prefs, daysPerWeek: n })}>{n}</Pick>
+              ))}
+            </Ask>
+            <Ask label="Which days? · optional">
+              {DAYS.map((d, i) => (
+                <Pick key={d} on={!!prefs.days?.includes(i)} onClick={() => {
+                  const days = prefs.days?.includes(i) ? prefs.days.filter((x) => x !== i) : [...(prefs.days ?? []), i].sort();
+                  setPrefs({ ...prefs, days, daysPerWeek: days.length || prefs.daysPerWeek });
+                }}>{d}</Pick>
+              ))}
+            </Ask>
+            <Ask label="How long each time?">
+              {[15, 30, 45, 60, 90].map((m) => (
+                <Pick key={m} on={prefs.minutes === m} onClick={() => setPrefs({ ...prefs, minutes: m })}>{m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}` : ''}`}</Pick>
+              ))}
+            </Ask>
+            {pace && prefs.daysPerWeek ? (
+              <div className="rounded-xl bg-surface2 p-3 text-sm">
+                <span className="font-semibold">Quick math: </span>
+                <span className="tabular-nums">
+                  {formatPaceValue(pace.remaining / Math.max(1, pace.weeksLeft * prefs.daysPerWeek), pace)} each time, {prefs.daysPerWeek} days a week, for {plural(Math.max(1, Math.round(pace.weeksLeft)), 'week')}.
+                </span>
+              </div>
+            ) : null}
+            <Field label="Where are you now? · optional" hint="Level, experience, what you’ve done so far.">
               {(id) => (
-                <Textarea id={id} rows={3} value={baseline} onChange={(e) => setBaseline(e.target.value)} placeholder="e.g. I can do 6 strict pull-ups and 10 dips. I can train 3 evenings a week." />
+                <Textarea id={id} rows={2} value={baseline} onChange={(e) => setBaseline(e.target.value)} placeholder="e.g. On page 165. I read slowly, about 20 pages in 30 min." />
               )}
+            </Field>
+            <Field label="Anything else? · optional">
+              {(id) => <Textarea id={id} rows={2} value={prefs.notes ?? ''} onChange={(e) => setPrefs({ ...prefs, notes: e.target.value })} placeholder="e.g. Weekends I have more time. Travelling in March." />}
             </Field>
             <Button icon="target" variant={goal.plan ? 'secondary' : 'primary'} onClick={generate} disabled={busy}>
               {busy ? 'Planning… (up to a minute)' : goal.plan ? 'Rebuild plan with AI' : 'Build my plan with AI'}
