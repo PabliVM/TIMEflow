@@ -83,6 +83,9 @@ export interface Goal extends Base {
   plan?: GoalPlan;
   week?: WeekPlan;
   metrics?: GoalMetric[];
+  /** Categoría y actividad con que se registra desde el objetivo (no cambia lo que cuenta). */
+  logCategoryId?: ID;
+  logActivityId?: ID;
   /** Objetivos "amount": la medida cuya suma se compara con targetValue (p. ej. 600 páginas). */
   primaryMetricId?: ID;
   /** Semana anterior (para darle contexto a la siguiente). */

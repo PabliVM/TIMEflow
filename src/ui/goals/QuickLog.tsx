@@ -38,11 +38,11 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
     links.find((l) => l.activityId)?.activityId ??
     (links.find((l) => l.subactivityId) ? lookup.subactivity.get(links.find((l) => l.subactivityId)!.subactivityId!)?.activityId : undefined);
   const [activityId, setActivityId] = useState<string | undefined>(() => {
-    const a = req.activityId ?? last?.activityId ?? linkedActivity;
+    const a = req.activityId ?? goal.logActivityId ?? last?.activityId ?? linkedActivity;
     return a && lookup.activity.has(a) ? a : undefined;
   });
   const [categoryId, setCategoryId] = useState<string | undefined>(
-    () => (activityId && lookup.activity.get(activityId)?.categoryId) || last?.categoryId || goal.categoryId,
+    () => (activityId && lookup.activity.get(activityId)?.categoryId) || goal.logCategoryId || last?.categoryId || goal.categoryId,
   );
 
   const [date, setDate] = useState(todayKey());
@@ -95,7 +95,7 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
           (goal.milestones ?? []).map((m) => (done.has(m.id) ? { ...m, achievedAt: date, entryId: entry.id } : m)),
         );
       }
-      if (!goal.categoryId) await store.updateGoal(goal.id, { categoryId });
+      if (!goal.logCategoryId) await store.updateGoal(goal.id, { logCategoryId: categoryId, logActivityId: activityId });
       ui.toast(done.size ? `Logged · ${done.size} milestone${done.size > 1 ? 's' : ''}` : 'Logged');
       close();
     } catch {

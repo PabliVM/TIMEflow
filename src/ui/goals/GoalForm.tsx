@@ -18,7 +18,7 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
   const existing = goalId ? snapshot.goals.find((g) => g.id === goalId) : undefined;
   const [g, setG] = useState<Goal>(
     () =>
-      existing ?? {
+      (existing && { ...existing, logCategoryId: existing.logCategoryId ?? existing.categoryId }) ?? {
         id: uuid(), name: '', description: '', type: 'time', targetValue: 100 * 3600, startDate: todayKey(), status: 'in_progress',
         archived: false, showTenThousand: false, createdAt: nowIso(), updatedAt: nowIso(),
       },
@@ -40,6 +40,7 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
   const save = async () => {
     try {
       if ((g.type === 'time' || g.type === 'frequency' || g.type === 'amount') && !(Number(g.targetValue) > 0)) throw new UserError('Enter a target greater than 0.');
+      if (!g.logCategoryId) throw new UserError('Choose where you log this goal (Logged as).');
       if (g.type === 'amount' && !amountMetric.name.trim()) throw new UserError('Say what you measure, e.g. Pages read.');
       if (g.targetDate && g.targetDate < g.startDate) throw new UserError('The target date is before the start date.');
       const completedAt = g.status === 'achieved' ? (g.completedAt ?? nowIso()) : undefined;
@@ -84,6 +85,24 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
     >
       <div className="flex flex-col gap-4">
         <Field label="Name">{(id) => <Input id={id} value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder="100 hours of English" />}</Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Logged as" hint="Filled in when you log from this goal.">
+            {(id) => (
+              <Select id={id} value={g.logCategoryId ?? ''} onChange={(e) => set({ logCategoryId: e.target.value || undefined, logActivityId: undefined })}>
+                <option value="">Choose a category</option>
+                {snapshot.categories.filter((c) => !c.archived).sort(bySort).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            )}
+          </Field>
+          <Field label="Activity · optional">
+            {(id) => (
+              <Select id={id} value={g.logActivityId ?? ''} disabled={!g.logCategoryId} onChange={(e) => set({ logActivityId: e.target.value || undefined })}>
+                <option value="">None</option>
+                {snapshot.activities.filter((a) => a.categoryId === g.logCategoryId && !a.archived).sort(bySort).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </Select>
+            )}
+          </Field>
+        </div>
         <Field label="Description · optional">{(id) => <Textarea id={id} rows={2} value={g.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
         <div role="radiogroup" aria-label="Goal type" className="grid grid-cols-3 gap-1 rounded-xl bg-surface2 p-1 sm:grid-cols-5">
           {([
@@ -140,7 +159,7 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
             </Select>
           )}
         </Field>
-        <Field label="Category · optional" hint="With no linked activities, all time in the category counts.">
+        <Field label="Count all time in a category · optional" hint="With no linked activities, every entry in this category counts toward the goal.">
           {(id) => (
             <Select id={id} value={g.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value || undefined })}>
               <option value="">None</option>
