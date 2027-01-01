@@ -20,16 +20,23 @@ export function displayLabel(e: TimeEntry, subs: EntrySubactivity[], lookup: Loo
   return entryLabel(e, subs, lookup);
 }
 
-/** Marca de sueño "Zz". */
-export const SleepZ = () => (
-  <span aria-label="Sleep" className="font-display text-[0.85em] font-bold italic tracking-tighter text-accent">
-    Z<sup className="text-[0.75em]">z</sup>
+/** Barra de color del registro de sueño con "zzz". */
+export const SleepBar = ({ color, className }: { color: string; className?: string }) => (
+  <span
+    aria-hidden
+    className={cx('flex shrink-0 flex-col items-center justify-center rounded-full font-display text-[10px] font-extrabold italic leading-[0.75] text-white', className)}
+    style={{ background: color }}
+  >
+    <span className="translate-x-[2px]">z</span>
+    <span>z</span>
+    <span className="-translate-x-[2px]">z</span>
   </span>
 );
 
 /** Ficha compacta: 75 % nombre, 25 % duración. */
 /** Duración del registro, o sus cantidades si no tiene tiempo (p. ej. "25 pages"). */
-export const entryAmount = (e: TimeEntry, goals: Goal[]) => (e.durationSeconds || !e.measures ? formatDuration(e.durationSeconds) : measuresText(e, goals) || formatDuration(0));
+export const entryAmount = (e: TimeEntry, goals: Goal[]) =>
+  e.durationSeconds ? formatDuration(e.durationSeconds) : (e.measures && measuresText(e, goals)) || (e.goalId ? 'Done' : formatDuration(0));
 
 export function EntryChip({ entry }: { entry: TimeEntry }) {
   const { lookup, subsByEntry, snapshot } = useStore();
@@ -43,12 +50,16 @@ export function EntryChip({ entry }: { entry: TimeEntry }) {
       onClick={() => openDetail(entry.id)}
       title={`${label} · ${amount}`}
       className="flex h-11 w-full min-w-0 items-center gap-1 rounded-lg px-2 text-left text-[13px] font-medium transition-[filter] hover:brightness-95"
-      style={{ background: `color-mix(in srgb, ${color} 20%, rgb(var(--surface)))`, boxShadow: `inset 3px 0 0 ${color}` }}
+      style={{
+        background: `color-mix(in srgb, ${color} 20%, rgb(var(--surface)))`,
+        boxShadow: entry.method === 'sleep' ? undefined : `inset 3px 0 0 ${color}`,
+      }}
     >
+      {entry.method === 'sleep' && <SleepBar color={color} className="-ml-2 h-11 w-4 rounded-l-lg rounded-r-none" />}
       {entry.method === 'sleep' ? (
         <>
           <span className="min-w-0 flex-1 truncate pl-1">
-            <SleepZ /> {formatDuration(entry.durationSeconds)}
+            Sleep {formatDuration(entry.durationSeconds)}
           </span>
           <span className={cx('shrink-0 text-right text-xs font-semibold', SLEEP_TONE[rateSleep(entry.durationSeconds, entry.sleepQuality).label])}>
             {rateSleep(entry.durationSeconds, entry.sleepQuality).label}
@@ -113,14 +124,14 @@ export function DayList({ entries }: { entries: TimeEntry[] }) {
               onClick={() => openDetail(e.id)}
               className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-left hover:bg-surface2"
             >
-              <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />
+              {e.method === 'sleep' ? <SleepBar color={color} className="h-9 w-4" /> : <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />}
               <span className="w-[5.5rem] shrink-0 text-xs tabular-nums text-muted">
                 {e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : 'No time'}
               </span>
               <span className="min-w-0 flex-1">
                 {e.method === 'sleep' ? (
                   <span className="block truncate text-sm font-semibold">
-                    <SleepZ /> Sleep ·{' '}
+                    Sleep ·{' '}
                     <span className={SLEEP_TONE[rateSleep(e.durationSeconds, e.sleepQuality).label]}>{rateSleep(e.durationSeconds, e.sleepQuality).label}</span>
                     {e.sleepQuality ? <span className="font-normal text-muted"> · {e.sleepQuality}/5</span> : null}
                   </span>

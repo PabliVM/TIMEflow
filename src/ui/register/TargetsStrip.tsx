@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { formatDate, formatDuration, plural } from '@/domain/format';
 import { cadenceStatus, formatAmount, goalDays, goalProgress, metricTotals, milestoneCount, primaryMetric, timesSince } from '@/domain/goals';
 import { categoryColor } from '@/domain/hierarchy';
@@ -11,7 +12,7 @@ import { CadencePill, PacePill } from '../goals/GoalPlan';
 import { currentWeek } from '../goals/WeekPlan';
 import { useToday } from '../hooks';
 import { Icon } from '../icons';
-import { Button, ProgressBar } from '../primitives';
+import { Button, ProgressBar, cx } from '../primitives';
 import { useUI } from '../ui-context';
 
 const goTargets = () => {
@@ -20,14 +21,20 @@ const goTargets = () => {
 
 const byDeadline = (a: Goal, b: Goal) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999') || a.createdAt.localeCompare(b.createdAt);
 
-/** Seguimiento de objetivos en la pantalla principal. */
-export function TargetsStrip() {
+/** Seguimiento de objetivos en la pantalla principal: solo los trabajados en el periodo visible. */
+export function TargetsStrip({ from, to, label, logDate }: { from: string; to: string; label: string; logDate: string }) {
   const { snapshot, subsByEntry, lookup } = useStore();
   const ui = useUI();
   const today = useToday();
-  const goals = snapshot.goals.filter((g) => !g.archived && g.status !== 'achieved').sort(byDeadline);
+  const [picker, setPicker] = useState(false);
+  const active = snapshot.goals.filter((g) => !g.archived && g.status !== 'achieved').sort(byDeadline);
+  const goals = active.filter((g) => {
+    const links = snapshot.goalLinks.filter((l) => l.goalId === g.id);
+    return [...goalProgress(g, links, snapshot.entries, subsByEntry).byDate.keys()].some((d) => d >= from && d <= to);
+  });
 
-  if (!goals.length)
+
+  if (!active.length)
     return (
       <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pl-4 text-sm">
         <Icon name="target" size={18} className="shrink-0 text-accent" />
@@ -41,12 +48,46 @@ export function TargetsStrip() {
       <header className="flex items-center gap-2 px-1 pb-2">
         <Icon name="target" size={18} className="text-accent" />
         <h2 className="flex-1 font-display text-base font-semibold">Targets</h2>
-        <button type="button" onClick={goTargets} className="min-h-9 rounded-lg px-2 text-sm font-semibold text-accent">
-          All targets
+        <button
+          type="button"
+          aria-expanded={picker}
+          onClick={() => setPicker(!picker)}
+          className="flex min-h-9 items-center gap-1 rounded-lg bg-accent/10 px-3 text-sm font-semibold text-accent"
+        >
+          <Icon name="plus" size={14} /> Log
+          <Icon name="down" size={14} className={cx('transition-transform', picker && 'rotate-180')} />
         </button>
       </header>
+      {picker && (
+        <ul aria-label="Your targets" className="mb-2 flex flex-col gap-1 rounded-xl bg-surface2 p-1">
+          {active.map((g) => (
+            <li key={g.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  setPicker(false);
+                  ui.openQuickLog({ goalId: g.id, date: logDate });
+                }}
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium hover:bg-surface"
+              >
+                {(g.logCategoryId ?? g.categoryId) && (
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: categoryColor(lookup, (g.logCategoryId ?? g.categoryId)!) }} />
+                )}
+                <span className="min-w-0 flex-1 truncate">{g.name}</span>
+                <Icon name="plus" size={14} className="shrink-0 text-muted" />
+              </button>
+            </li>
+          ))}
+          <li>
+            <button type="button" onClick={goTargets} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-accent">
+              All targets →
+            </button>
+          </li>
+        </ul>
+      )}
+      {!goals.length && !picker && <p className="px-1 text-xs text-muted">Nothing logged for your targets {label}. Tap Log to add.</p>}
       <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-        {goals.slice(0, 3).map((g) => {
+        {goals.map((g) => {
           const links = snapshot.goalLinks.filter((l) => l.goalId === g.id);
           const p = goalProgress(g, links, snapshot.entries, subsByEntry);
           const pace = goalPace(g, links, snapshot.entries, subsByEntry, today, snapshot.settings.weekStartsOn);
@@ -89,7 +130,7 @@ export function TargetsStrip() {
                         : `${formatDuration(p.seconds)} · ${plural(p.count, 'session')}`}
               </p>
               <div className="flex gap-2">
-                <Button icon="plus" className="min-h-9 flex-1 px-3" onClick={() => ui.openQuickLog({ goalId: g.id, activityId: nextTask?.activityId })}>
+                <Button icon="plus" className="min-h-9 flex-1 px-3" onClick={() => ui.openQuickLog({ goalId: g.id, activityId: nextTask?.activityId, date: logDate })}>
                   Log
                 </Button>
               </div>

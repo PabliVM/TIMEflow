@@ -19,6 +19,8 @@ export interface QuickLogRequest {
   goalId: string;
   /** Actividad sugerida (p. ej. la de una tarea del plan). */
   activityId?: string;
+  /** Día del registro (por defecto, hoy). */
+  date?: string;
 }
 
 interface ConfirmOptions {

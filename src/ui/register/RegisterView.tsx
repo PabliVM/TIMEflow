@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { formatDayLong, formatDayShort, formatMonthYear } from '@/domain/format';
-import { addDays, addMonths, startOfWeek } from '@/domain/time';
+import { addDays, addMonths, endOfMonth, startOfWeek } from '@/domain/time';
 import type { CalendarView, ISODate } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { readLocal, useToday, writeLocal } from '../hooks';
@@ -71,7 +71,12 @@ export function RegisterView() {
         </div>
       </header>
 
-      <TargetsStrip />
+      <TargetsStrip
+        from={view === 'day' ? cursor : view === 'week' ? weekStart : `${cursor.slice(0, 7)}-01`}
+        to={view === 'day' ? cursor : view === 'week' ? addDays(weekStart, 6) : endOfMonth(cursor)}
+        label={view === 'day' ? (cursor === today ? 'today' : 'this day') : view === 'week' ? 'this week' : 'this month'}
+        logDate={view === 'day' ? cursor : isCurrent ? today : view === 'week' ? weekStart : `${cursor.slice(0, 7)}-01`}
+      />
 
       {showSleepHint && (
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pl-4 text-sm">

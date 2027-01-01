@@ -47,7 +47,7 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
     () => (activityId && lookup.activity.get(activityId)?.categoryId) || goal.logCategoryId || last?.categoryId || goal.categoryId,
   );
 
-  const [date, setDate] = useState(todayKey());
+  const [date, setDate] = useState(req.date ?? todayKey());
   const [dur, setDur] = useState('');
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [done, setDone] = useState<Set<string>>(new Set());
