@@ -2,16 +2,16 @@
 
 import { useMemo, useState } from 'react';
 import { formatDayLong, formatDayShort, formatMonthYear } from '@/domain/format';
-import { addDays, addMonths, endOfMonth, startOfWeek } from '@/domain/time';
+import { addDays, addMonths, startOfWeek } from '@/domain/time';
 import type { CalendarView, ISODate } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { readLocal, useToday, writeLocal } from '../hooks';
 import { Icon } from '../icons';
 import { Button, IconButton, Segmented } from '../primitives';
 import { useUI } from '../ui-context';
+import { QuoteCard } from '../goals/QuoteCard';
 import { MonthView } from './MonthView';
 import { CategorySummary, DayList, groupByDate } from './shared';
-import { TargetsStrip } from './TargetsStrip';
 import { WeekView } from './WeekView';
 
 export function RegisterView() {
@@ -72,13 +72,8 @@ export function RegisterView() {
         </div>
       </header>
 
-      <TargetsStrip
-        from={view === 'day' ? cursor : view === 'week' ? weekStart : `${cursor.slice(0, 7)}-01`}
-        to={view === 'day' ? cursor : view === 'week' ? addDays(weekStart, 6) : endOfMonth(cursor)}
-        label={view === 'day' ? (cursor === today ? 'today' : 'this day') : view === 'week' ? 'this week' : 'this month'}
-        period={view}
-        logDate={view === 'day' ? cursor : isCurrent ? today : view === 'week' ? weekStart : `${cursor.slice(0, 7)}-01`}
-      />
+      <QuoteCard compact />
+
 
       {showSleepHint && (
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pl-4 text-sm">

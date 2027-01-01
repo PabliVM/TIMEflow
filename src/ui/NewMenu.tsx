@@ -7,21 +7,19 @@ import type { IconName } from './icons';
 import { cx } from './primitives';
 import { useUI } from './ui-context';
 
-/** Botón "New" con menú: registrar en un objetivo o track, registrar tiempo, crear objetivo o track. */
+/** Botón "New": Target (despliega objetivos), Just track (tracks y New track) y Log time. Los objetivos se crean en la pestaña Targets. */
 export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
   const ui = useUI();
   const { snapshot, lookup } = useStore();
   const [open, setOpen] = useState(false);
+  const [section, setSection] = useState<'targets' | 'tracks' | null>(null);
   // Objetivos activos, los usados más recientemente primero.
   const lastUse = new Map<string, string>();
   for (const e of snapshot.entries) if (e.goalId && (lastUse.get(e.goalId) ?? '') < e.date) lastUse.set(e.goalId, e.date);
   const active = snapshot.goals
     .filter((g) => !g.archived && g.status !== 'achieved')
     .sort((a, b) => (lastUse.get(b.id) ?? '').localeCompare(lastUse.get(a.id) ?? '') || a.name.localeCompare(b.name));
-  const sections = [
-    { title: 'Targets', goals: active.filter((g) => g.type !== 'log') },
-    { title: 'Just track', goals: active.filter((g) => g.type === 'log') },
-  ].filter((x) => x.goals.length);
+
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -36,10 +34,9 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
     };
   }, [open]);
 
-  const items: { label: string; hint: string; icon: IconName; run: () => void }[] = [
-    { label: 'Log time', hint: 'Duration, time range or timer', icon: 'timer', run: () => ui.openEntryForm({}) },
-    { label: 'New goal', hint: 'Target, milestones and plan', icon: 'target', run: () => ui.setGoalFormOpen(true) },
-    { label: 'New track', hint: 'Count something with no target', icon: 'check', run: () => ui.setGoalFormOpen('log') },
+  const groups: { key: 'targets' | 'tracks'; label: string; hint: string; icon: IconName; goals: typeof active }[] = [
+    { key: 'targets', label: 'Target', hint: 'Log for one of your targets', icon: 'target', goals: active.filter((g) => g.type !== 'log') },
+    { key: 'tracks', label: 'Just track', hint: 'Count something, or start a new track', icon: 'flame', goals: active.filter((g) => g.type === 'log') },
   ];
 
   return (
@@ -70,57 +67,85 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
         <div
           role="menu"
           className={cx(
-            'absolute z-50 w-64 overflow-hidden rounded-2xl border border-line bg-surface p-1.5 shadow-xl animate-fade',
+            'absolute z-50 max-h-[70vh] w-72 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-xl animate-fade',
             variant === 'sidebar' ? 'left-0 top-full mt-2' : 'bottom-full right-0 mb-2',
           )}
         >
-          <div className="max-h-[55vh] overflow-y-auto">
-            {sections.map((sec) => (
-              <div key={sec.title}>
-                <span className="block px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{sec.title}</span>
-                {sec.goals.map((g) => {
-                  const cat = g.logCategoryId ?? g.categoryId;
-                  return (
+          {groups.map((grp) => (
+            <div key={grp.key}>
+              <button
+                type="button"
+                role="menuitem"
+                aria-expanded={section === grp.key}
+                onClick={() => setSection(section === grp.key ? null : grp.key)}
+                className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-surface2"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                  <Icon name={grp.icon} size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{grp.label}</span>
+                  <span className="block truncate text-xs text-muted">{grp.hint}</span>
+                </span>
+                <Icon name="down" size={16} className={cx('shrink-0 text-muted transition-transform', section === grp.key && 'rotate-180')} />
+              </button>
+              {section === grp.key && (
+                <div className="mb-1 ml-6 flex flex-col border-l border-line pl-2">
+                  {grp.goals.map((g) => {
+                    const cat = g.logCategoryId ?? g.categoryId;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpen(false);
+                          ui.openQuickLog({ goalId: g.id });
+                        }}
+                        className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-surface2"
+                      >
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: cat ? lookup.category.get(cat)?.color : 'rgb(var(--accent))' }} />
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
+                        <Icon name="plus" size={16} className="shrink-0 text-muted" />
+                      </button>
+                    );
+                  })}
+                  {grp.key === 'tracks' ? (
                     <button
-                      key={g.id}
                       type="button"
                       role="menuitem"
                       onClick={() => {
                         setOpen(false);
-                        ui.openQuickLog({ goalId: g.id });
+                        ui.setGoalFormOpen('log');
                       }}
-                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-surface2"
+                      className="min-h-11 rounded-xl px-3 text-left text-sm font-semibold text-accent hover:bg-surface2"
                     >
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: cat ? lookup.category.get(cat)?.color : 'rgb(var(--accent))' }} />
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
-                      <Icon name="plus" size={16} className="shrink-0 text-muted" />
+                      + New track
                     </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-          {sections.length > 0 && <div className="my-1 border-t border-line" />}
-          {items.map((it) => (
-            <button
-              key={it.label}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                it.run();
-              }}
-              className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-surface2"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                <Icon name={it.icon} size={18} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">{it.label}</span>
-                <span className="block truncate text-xs text-muted">{it.hint}</span>
-              </span>
-            </button>
+                  ) : (
+                    !grp.goals.length && <p className="px-3 py-2 text-xs text-muted">No targets yet. Create one in the Targets tab.</p>
+                  )}
+                </div>
+              )}
+            </div>
           ))}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              ui.openEntryForm({});
+            }}
+            className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-surface2"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+              <Icon name="timer" size={18} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">Log time</span>
+              <span className="block truncate text-xs text-muted">Duration, time range or timer</span>
+            </span>
+          </button>
         </div>
       )}
     </div>

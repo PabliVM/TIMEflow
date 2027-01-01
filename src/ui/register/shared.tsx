@@ -83,7 +83,9 @@ export function CategorySummary({ entries, title, compact }: { entries: TimeEntr
     ]
       .filter(Boolean)
       .join(' · ') || formatDuration(0);
-  const rows = [...totals].sort((a, b) => b[1] - a[1]);
+  // La categoría del sueño, primero.
+  const sleepCats = new Set(entries.filter((e) => e.method === 'sleep').map((e) => e.categoryId));
+  const rows = [...totals].sort((a, b) => Number(sleepCats.has(b[0])) - Number(sleepCats.has(a[0])) || b[1] - a[1]);
   return (
     <div className="flex flex-col gap-2">
       {title && (

@@ -68,7 +68,9 @@ export function validateEntry(input: EntryValidationInput): string[] {
 export function sortDayEntries(entries: TimeEntry[]): TimeEntry[] {
   const timed = entries.filter((e) => e.startAt).sort((a, b) => a.startAt!.localeCompare(b.startAt!));
   const untimed = entries.filter((e) => !e.startAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return [...timed, ...untimed];
+  // El sueño siempre primero.
+  const all = [...timed, ...untimed];
+  return [...all.filter((e) => e.method === 'sleep'), ...all.filter((e) => e.method !== 'sleep')];
 }
 
 /**
