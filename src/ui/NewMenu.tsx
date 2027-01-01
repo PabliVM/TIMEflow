@@ -7,7 +7,7 @@ import type { IconName } from './icons';
 import { cx } from './primitives';
 import { useUI } from './ui-context';
 
-/** Botón "New" con menú: registrar tiempo o crear objetivo. */
+/** Botón "New" con menú: registrar en un objetivo o track, registrar tiempo, crear objetivo o track. */
 export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
   const ui = useUI();
   const { snapshot, lookup } = useStore();
@@ -15,10 +15,13 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
   // Objetivos activos, los usados más recientemente primero.
   const lastUse = new Map<string, string>();
   for (const e of snapshot.entries) if (e.goalId && (lastUse.get(e.goalId) ?? '') < e.date) lastUse.set(e.goalId, e.date);
-  const goals = snapshot.goals
+  const active = snapshot.goals
     .filter((g) => !g.archived && g.status !== 'achieved')
-    .sort((a, b) => (lastUse.get(b.id) ?? '').localeCompare(lastUse.get(a.id) ?? '') || a.name.localeCompare(b.name))
-    .slice(0, 4);
+    .sort((a, b) => (lastUse.get(b.id) ?? '').localeCompare(lastUse.get(a.id) ?? '') || a.name.localeCompare(b.name));
+  const sections = [
+    { title: 'Targets', goals: active.filter((g) => g.type !== 'log') },
+    { title: 'Just track', goals: active.filter((g) => g.type === 'log') },
+  ].filter((x) => x.goals.length);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -36,6 +39,7 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
   const items: { label: string; hint: string; icon: IconName; run: () => void }[] = [
     { label: 'Log time', hint: 'Duration, time range or timer', icon: 'timer', run: () => ui.openEntryForm({}) },
     { label: 'New goal', hint: 'Target, milestones and plan', icon: 'target', run: () => ui.setGoalFormOpen(true) },
+    { label: 'New track', hint: 'Count something with no target', icon: 'check', run: () => ui.setGoalFormOpen('log') },
   ];
 
   return (
@@ -70,28 +74,33 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
             variant === 'sidebar' ? 'left-0 top-full mt-2' : 'bottom-full right-0 mb-2',
           )}
         >
-          {goals.length > 0 && (
-            <>
-              <span className="block px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Log for a goal</span>
-              {goals.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setOpen(false);
-                    ui.openQuickLog({ goalId: g.id });
-                  }}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-surface2"
-                >
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: g.categoryId ? lookup.category.get(g.categoryId)?.color : 'rgb(var(--accent))' }} />
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
-                  <Icon name="plus" size={16} className="shrink-0 text-muted" />
-                </button>
-              ))}
-              <div className="my-1 border-t border-line" />
-            </>
-          )}
+          <div className="max-h-[55vh] overflow-y-auto">
+            {sections.map((sec) => (
+              <div key={sec.title}>
+                <span className="block px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{sec.title}</span>
+                {sec.goals.map((g) => {
+                  const cat = g.logCategoryId ?? g.categoryId;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpen(false);
+                        ui.openQuickLog({ goalId: g.id });
+                      }}
+                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-surface2"
+                    >
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: cat ? lookup.category.get(cat)?.color : 'rgb(var(--accent))' }} />
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
+                      <Icon name="plus" size={16} className="shrink-0 text-muted" />
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          {sections.length > 0 && <div className="my-1 border-t border-line" />}
           {items.map((it) => (
             <button
               key={it.label}
