@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { formatDate, formatDuration, plural } from '@/domain/format';
-import { cadenceStatus, formatAmount, goalDays, goalProgress, metricTotals, milestoneCount, primaryMetric, timesSince } from '@/domain/goals';
+import { cadenceStatus, formatAmount, goalDays, goalMetrics, goalProgress, hasNumericTarget, metricTotals, milestoneCount, primaryMetric, timesSince } from '@/domain/goals';
 import { categoryColor } from '@/domain/hierarchy';
 import { formatPaceValue, goalPace } from '@/domain/plan';
 import type { Goal } from '@/domain/types';
@@ -22,7 +22,7 @@ const goTargets = () => {
 const byDeadline = (a: Goal, b: Goal) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999') || a.createdAt.localeCompare(b.createdAt);
 
 /** Seguimiento de objetivos en la pantalla principal: solo los trabajados en el periodo visible. */
-export function TargetsStrip({ from, to, label, logDate }: { from: string; to: string; label: string; logDate: string }) {
+export function TargetsStrip({ from, to, label, logDate, period }: { from: string; to: string; label: string; logDate: string; period: 'day' | 'week' | 'month' }) {
   const { snapshot, subsByEntry, lookup } = useStore();
   const ui = useUI();
   const today = useToday();
@@ -101,39 +101,61 @@ export function TargetsStrip({ from, to, label, logDate }: { from: string; to: s
           const cadence = g.type === 'log' ? cadenceStatus(g, gDays, today, snapshot.settings.weekStartsOn) : null;
           const weekSecs = weekEntries.reduce((a, [, v]) => a + v.seconds, 0);
           const nextTask = week?.tasks.find((t) => !t.done);
+          // Lo hecho en el periodo visible (día o mes); en semana se usa el resumen semanal.
+          const inPeriod = [...p.byDate].filter(([d]) => d >= from && d <= to);
+          const perSecs = inPeriod.reduce((a, [, v]) => a + v.seconds, 0);
+          const perCount = inPeriod.reduce((a, [, v]) => a + v.count, 0);
+          const perMeasures = new Map<string, number>();
+          for (const e of snapshot.entries) {
+            if (e.goalId !== g.id || e.date < from || e.date > to || !e.measures) continue;
+            for (const [k, v] of Object.entries(e.measures)) perMeasures.set(k, (perMeasures.get(k) ?? 0) + v);
+          }
+          const periodName = label.charAt(0).toUpperCase() + label.slice(1);
+          const periodText = [
+            ...goalMetrics(g).filter((x) => perMeasures.get(x.id)).map((x) => `${formatAmount(perMeasures.get(x.id)!)} ${x.unit}`),
+            g.type === 'log' || g.type === 'frequency' ? plural(perCount, g.type === 'log' ? 'time' : 'session') : '',
+            perSecs ? formatDuration(perSecs) : '',
+          ].filter(Boolean).join(' · ');
+          const total =
+            g.type === 'amount'
+              ? `${formatAmount(p.amount)} / ${formatAmount(g.targetValue ?? 0)} ${primaryMetric(g)?.unit ?? ''}`
+              : hasNumericTarget(g) && p.ratio !== null
+                ? `${Math.round((p.ratio ?? 0) * 100)}% overall`
+                : '';
+          const summary = period !== 'week'
+            ? [`${periodName}: ${periodText || 'nothing yet'}`, total].filter(Boolean).join(' · ')
+            : pace
+            ? `This week ${formatPaceValue(pace.doneThisWeek, pace)} of ${formatPaceValue(pace.perWeekNeeded, pace)}`
+            : next
+              ? `Next: ${next.name}${next.targetDate ? ` · ${formatDate(next.targetDate, { day: 'numeric', month: 'short' })}` : ''}`
+              : m.total
+                ? `${m.done} / ${plural(m.total, 'milestone')}`
+                : g.type === 'amount'
+                  ? `${formatAmount(p.amount)} / ${formatAmount(g.targetValue ?? 0)} ${primaryMetric(g)?.unit ?? ''} · ${formatAmount(Math.max(0, (g.targetValue ?? 0) - p.amount))} left`
+                  : g.type === 'log'
+                    ? [cadence ? `${cadence.label} ${cadence.count}/${plural(cadence.times, 'time')}` : `This week ${plural(timesSince(gDays, ws0), 'time')}`, weekSecs ? formatDuration(weekSecs) : '', ...metricTotals(g, snapshot.entries, ws0).filter((t) => t.thisWeek).map((t) => `${formatAmount(t.thisWeek)} ${t.metric.unit}`)].filter(Boolean).join(' · ')
+                    : `${formatDuration(p.seconds)} · ${plural(p.count, 'session')}`;
           return (
-            <li key={g.id} className="flex min-w-0 flex-col gap-2 rounded-xl border border-line p-3">
-              <div className="flex items-center gap-2">
-                {g.categoryId && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: categoryColor(lookup, g.categoryId) }} />}
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
-                {pace && <PacePill onTrack={pace.onTrack} />}
-                {cadence && <CadencePill count={cadence.count} times={cadence.times} />}
-              </div>
-              {g.type !== 'log' && <ProgressBar ratio={ratio} />}
-              {week && (
-                <p className="truncate text-xs">
-                  <span className="font-semibold tabular-nums">{week.tasks.filter((t) => t.done).length}/{week.tasks.length} tasks</span>
-                  {nextTask && <span className="text-muted"> · Next: {nextTask.title}</span>}
+            <li key={g.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-line py-2 pl-3 pr-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
+                  {pace && period === 'week' && <PacePill onTrack={pace.onTrack} />}
+                  {cadence && (period === 'week' ? cadence.per === 'week' : cadence.per === period) && <CadencePill count={cadence.count} times={cadence.times} />}
+                </div>
+                {g.type !== 'log' && <ProgressBar ratio={ratio} />}
+                <p className="truncate text-xs text-muted">
+                  {period === 'week' && week && nextTask ? `Next: ${nextTask.title}` : summary}
                 </p>
-              )}
-              <p className="truncate text-xs text-muted">
-                {pace
-                  ? `This week ${formatPaceValue(pace.doneThisWeek, pace)} of ${formatPaceValue(pace.perWeekNeeded, pace)}`
-                  : next
-                    ? `Next: ${next.name}${next.targetDate ? ` · ${formatDate(next.targetDate, { day: 'numeric', month: 'short' })}` : ''}`
-                    : m.total
-                      ? `${m.done} / ${plural(m.total, 'milestone')}`
-                      : g.type === 'amount'
-                        ? `${formatAmount(p.amount)} / ${formatAmount(g.targetValue ?? 0)} ${primaryMetric(g)?.unit ?? ''} · ${formatAmount(Math.max(0, (g.targetValue ?? 0) - p.amount))} left`
-                        : g.type === 'log'
-                        ? [cadence ? `${cadence.label} ${cadence.count}/${plural(cadence.times, 'time')}` : `This week ${plural(timesSince(gDays, ws0), 'time')}`, weekSecs ? formatDuration(weekSecs) : '', ...metricTotals(g, snapshot.entries, ws0).filter((t) => t.thisWeek).map((t) => `${formatAmount(t.thisWeek)} ${t.metric.unit}`)].filter(Boolean).join(' · ')
-                        : `${formatDuration(p.seconds)} · ${plural(p.count, 'session')}`}
-              </p>
-              <div className="flex gap-2">
-                <Button icon="plus" className="min-h-9 flex-1 px-3" onClick={() => ui.openQuickLog({ goalId: g.id, activityId: nextTask?.activityId, date: logDate })}>
-                  Log
-                </Button>
               </div>
+              <button
+                type="button"
+                aria-label={`Log ${g.name}`}
+                onClick={() => ui.openQuickLog({ goalId: g.id, activityId: nextTask?.activityId, date: logDate })}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/15 text-accent hover:bg-accent/25"
+              >
+                <Icon name="plus" size={18} />
+              </button>
             </li>
           );
         })}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { formatDayLong, formatDayShort, formatMonthYear } from '@/domain/format';
+import { formatDayLong, formatDayShort, formatDuration, formatMonthYear } from '@/domain/format';
 import { addDays, addMonths, endOfMonth, startOfWeek } from '@/domain/time';
 import type { CalendarView, ISODate } from '@/domain/types';
 import { useStore } from '@/state/store';
@@ -75,6 +75,7 @@ export function RegisterView() {
         from={view === 'day' ? cursor : view === 'week' ? weekStart : `${cursor.slice(0, 7)}-01`}
         to={view === 'day' ? cursor : view === 'week' ? addDays(weekStart, 6) : endOfMonth(cursor)}
         label={view === 'day' ? (cursor === today ? 'today' : 'this day') : view === 'week' ? 'this week' : 'this month'}
+        period={view}
         logDate={view === 'day' ? cursor : isCurrent ? today : view === 'week' ? weekStart : `${cursor.slice(0, 7)}-01`}
       />
 
@@ -109,9 +110,16 @@ export function RegisterView() {
       {view === 'day' && (
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
           <DayList entries={byDate.get(cursor) ?? []} />
-          <div className="rounded-2xl border border-line bg-surface p-4">
-            <CategorySummary entries={byDate.get(cursor) ?? []} title="Day overview" />
-          </div>
+          <details className="group rounded-2xl border border-line bg-surface">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold">
+              <span className="flex-1">Day overview</span>
+              <span className="font-mono tabular-nums">{formatDuration((byDate.get(cursor) ?? []).reduce((a, e) => a + e.durationSeconds, 0))}</span>
+              <Icon name="down" size={18} className="transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="border-t border-line px-4 py-3">
+              <CategorySummary entries={byDate.get(cursor) ?? []} compact />
+            </div>
+          </details>
         </div>
       )}
     </div>
