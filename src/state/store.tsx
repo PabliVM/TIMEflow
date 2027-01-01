@@ -29,6 +29,8 @@ interface StoreValue {
   persistent: boolean;
   saveEntry(entry: TimeEntry, subs: SubInput[]): Promise<void>;
   deleteEntry(id: string): Promise<void>;
+  /** Borra todos los registros anteriores a una fecha (y sus subactividades). Devuelve cuántos. */
+  deleteEntriesBefore(date: string): Promise<number>;
   duplicateEntry(id: string): Promise<void>;
   createNode(kind: NodeKind, parentId: string | null, name: string, color?: string): Promise<string>;
   updateNode(kind: NodeKind, id: string, patch: { name?: string; color?: string; archived?: boolean }): Promise<void>;
@@ -159,6 +161,16 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
       async saveEntry(entry: TimeEntry, subs: SubInput[]) {
         const s = current();
         await commit([{ type: 'put', store: 'entries', value: { ...entry, updatedAt: nowIso() } }, ...subOps(s, entry.id, subs)]);
+      },
+      async deleteEntriesBefore(date: string) {
+        const s = current();
+        const ids = new Set(s.entries.filter((e) => e.date < date).map((e) => e.id));
+        if (!ids.size) return 0;
+        await commit([
+          ...[...ids].map((id): Op => ({ type: 'delete', store: 'entries', key: id })),
+          ...s.entrySubactivities.filter((l) => ids.has(l.entryId)).map((l): Op => ({ type: 'delete', store: 'entrySubactivities', key: l.id })),
+        ]);
+        return ids.size;
       },
       async deleteEntry(id: string) {
         const s = current();

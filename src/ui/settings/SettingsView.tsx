@@ -9,7 +9,7 @@ import { BACKGROUNDS, resolveBackground } from '@/domain/types';
 import { todayKey } from '@/domain/time';
 import { useStore, UserError } from '@/state/store';
 import type { NodeKind } from '@/state/store';
-import { plural } from '@/domain/format';
+import { formatDayLong, plural } from '@/domain/format';
 import { downloadFile } from '../hooks';
 import { Icon } from '../icons';
 import { Button, Card, Field, IconButton, Input, Segmented, Select, Sheet, cx } from '../primitives';
@@ -241,7 +241,7 @@ function PrefsTab() {
 }
 
 function DataTab() {
-  const { snapshot, replaceAll } = useStore();
+  const { snapshot, replaceAll, deleteEntriesBefore } = useStore();
   const ui = useUI();
   const fileRef = useRef<HTMLInputElement>(null);
   const [check, setCheck] = useState<(BackupValidation & { name: string }) | null>(null);
@@ -259,6 +259,21 @@ function DataTab() {
       setCheck({ ok: false, errors: ['This file isn’t valid JSON.'], name: f.name });
     }
     if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const [purgeDate, setPurgeDate] = useState(() => `${todayKey().slice(0, 4)}-01-01`);
+  const purgeCount = purgeDate ? snapshot.entries.filter((e) => e.date < purgeDate).length : 0;
+  const purge = async () => {
+    const ok = await ui.confirm({
+      title: 'Delete old entries',
+      message: `${plural(purgeCount, 'entry', 'entries')} before ${formatDayLong(purgeDate)} will be deleted on all your devices. A backup will be downloaded first.`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    downloadFile(`timeflow-before-cleanup-${todayKey()}.json`, JSON.stringify(toBackup(snapshot), null, 2), 'application/json');
+    const n = await deleteEntriesBefore(purgeDate);
+    ui.toast(`${plural(n, 'entry', 'entries')} deleted`);
   };
 
   const doImport = async () => {
@@ -285,6 +300,17 @@ function DataTab() {
           <Button icon="download" variant="primary" onClick={exportJson}>Full backup (JSON)</Button>
           <Button icon="download" onClick={() => { downloadFile(`timeflow-entries-${todayKey()}.csv`, entriesToCsv(snapshot, snapshot.entries), 'text/csv;charset=utf-8'); ui.toast('CSV exported'); }}>
             Entries (CSV)
+          </Button>
+        </div>
+      </Card>
+      <Card title="Start fresh">
+        <p className="mb-3 text-sm text-muted">Delete every entry before a date. Categories, goals and settings stay. A backup is downloaded first.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Delete entries before">
+            {(id) => <Input id={id} type="date" value={purgeDate} onChange={(e) => setPurgeDate(e.target.value)} className="w-auto" />}
+          </Field>
+          <Button variant="danger" disabled={!purgeCount} onClick={purge}>
+            Delete {plural(purgeCount, 'entry', 'entries')}
           </Button>
         </div>
       </Card>
