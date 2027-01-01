@@ -10,6 +10,7 @@ import type { Goal, GoalMetric, TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { Button, Field, Input, Sheet, Textarea, cx } from '../primitives';
 import { Icon } from '../icons';
+import { COUNT_PRESETS } from './Metrics';
 import { useUI } from '../ui-context';
 
 /**
@@ -27,8 +28,29 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [dur, setDur] = useState('');
-  const [amount, setAmount] = useState('');
-  const [unit, setUnit] = useState('');
+  // Qué cuentas: tiempo y/o medidas (series, reps, peso…). Se recuerdan en el track.
+  const [useTime, setUseTime] = useState(true);
+  const [metrics, setMetrics] = useState<GoalMetric[]>([]);
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [custom, setCustom] = useState<{ name: string; unit: string } | null>(null);
+  const trackFor = (n: string) => {
+    const k = n.trim().toLocaleLowerCase('es');
+    return k ? snapshot.goals.find((g) => g.type === 'log' && !g.archived && g.name.trim().toLocaleLowerCase('es') === k) : undefined;
+  };
+  /** Al elegir qué has hecho: si ya existe ese track, carga lo que cuenta. */
+  const loadCounts = (n: string) => {
+    const t = trackFor(n);
+    if (!t) return;
+    setMetrics(t.metrics ?? []);
+    setVals({});
+    setUseTime(!t.metrics?.length || snapshot.entries.some((e) => e.goalId === t.id && e.durationSeconds > 0));
+  };
+  const nameOf = (c: string, a: string, s: string) =>
+    (s && snapshot.subactivities.find((x) => x.id === s)?.name) || (a && snapshot.activities.find((x) => x.id === a)?.name) || (c && snapshot.categories.find((x) => x.id === c)?.name) || '';
+  const toggleMetric = (p: Omit<GoalMetric, 'id'>) => {
+    const on = metrics.find((m) => m.name.toLowerCase() === p.name.toLowerCase());
+    setMetrics(on ? metrics.filter((m) => m.id !== on.id) : [...metrics, { id: uuid(), ...p }]);
+  };
   const [notes, setNotes] = useState('');
   const [targetId, setTargetId] = useState('');
   const targets = snapshot.goals.filter((g) => g.type !== 'log' && !g.archived && g.status !== 'achieved');
@@ -51,9 +73,9 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
     if (!categoryId) return setErrors(['Choose what you did.']);
     if (parsed === null) return setErrors(['Invalid time: use H:MM (minutes 00–59).']);
     if ((start || end) && !range) return setErrors(['Enter both start and end times (different), or leave them empty.']);
-    const n = amount.trim() ? Number(amount) : 0;
-    if (amount.trim() && !(n > 0)) return setErrors(['The amount must be a positive number.']);
-    if (n && !unit.trim()) return setErrors(['Say what the amount is (e.g. squats, km).']);
+    const bad = metrics.find((m) => vals[m.id]?.trim() && !(Number(vals[m.id]) >= 0));
+    if (bad) return setErrors([`${bad.name}: enter a number.`]);
+    const measures = Object.fromEntries(metrics.map((m) => [m.id, Number(vals[m.id] || 0)]).filter(([, v]) => (v as number) > 0));
     const seconds = parsed || range?.seconds || 0;
     if (range && parsed && parsed > range.seconds) return setErrors(['Time can’t exceed the time between start and end.']);
     const errs = validateEntry({ categoryId, durationSeconds: seconds, subactivities: [], allowZeroDuration: true });
@@ -62,18 +84,17 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
     try {
       const t = nowIso();
       // Reutiliza el track si ya existe con ese nombre; si no, lo crea.
-      const key = name.trim().toLocaleLowerCase('es');
-      let track: Goal | undefined = snapshot.goals.find((g) => g.type === 'log' && !g.archived && g.name.trim().toLocaleLowerCase('es') === key);
-      let metric: GoalMetric | undefined = n ? track?.metrics?.find((m) => m.unit.trim().toLowerCase() === unit.trim().toLowerCase()) : undefined;
-      if (n && !metric) metric = { id: uuid(), name: unit.trim(), unit: unit.trim() };
+      let track: Goal | undefined = trackFor(name);
       if (!track) {
         track = {
           id: uuid(), name, description: '', type: 'log', startDate: date, status: 'in_progress', archived: false, showTenThousand: false,
-          createdAt: t, updatedAt: t, logCategoryId: categoryId, logActivityId: activityId || undefined, metrics: metric ? [metric] : undefined,
+          createdAt: t, updatedAt: t, logCategoryId: categoryId, logActivityId: activityId || undefined, metrics: metrics.length ? metrics : undefined,
         };
         await store.saveGoal(track, []);
-      } else if (metric && !track.metrics?.some((m) => m.id === metric!.id)) {
-        await store.updateGoal(track.id, { metrics: [...(track.metrics ?? []), metric] });
+      } else if (metrics.length !== (track.metrics ?? []).length || metrics.some((m) => !track!.metrics?.some((x) => x.id === m.id))) {
+        // Lo que cuentas queda guardado en el track (los registros antiguos conservan sus medidas).
+        const keep = (track.metrics ?? []).filter((m) => !metrics.some((x) => x.id === m.id) && snapshot.entries.some((e) => e.goalId === track!.id && e.measures?.[m.id]));
+        await store.updateGoal(track.id, { metrics: [...metrics, ...keep] });
       }
       const entry: TimeEntry = {
         id: uuid(),
@@ -85,7 +106,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         startAt: range?.startAt,
         endAt: range?.endAt,
         goalId: track.id,
-        measures: metric ? { [metric.id]: n } : undefined,
+        measures: Object.keys(measures).length ? measures : undefined,
         notes: notes.trim(),
         timeZone: localTimeZone(),
         createdAt: t,
@@ -118,7 +139,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         <p className="text-sm text-muted">Something you did, with no goal behind it: a run, 300 squats… Next time it’s one tap away.</p>
         <Level title="What did you do?">
           {cats.map((c) => (
-            <Chip key={c.id} on={categoryId === c.id} color={c.color} onClick={() => { setCategoryId(c.id); setActivityId(''); setSubactivityId(''); }}>
+            <Chip key={c.id} on={categoryId === c.id} color={c.color} onClick={() => { setCategoryId(c.id); setActivityId(''); setSubactivityId(''); loadCounts(nameOf(c.id, '', '')); }}>
               {c.name}
             </Chip>
           ))}
@@ -127,7 +148,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         {categoryId && (
           <Level title="Activity · optional">
             {acts.map((a) => (
-              <Chip key={a.id} on={activityId === a.id} onClick={() => { setActivityId(activityId === a.id ? '' : a.id); setSubactivityId(''); }}>
+              <Chip key={a.id} on={activityId === a.id} onClick={() => { const v = activityId === a.id ? '' : a.id; setActivityId(v); setSubactivityId(''); loadCounts(nameOf(categoryId, v, '')); }}>
                 {a.name}
               </Chip>
             ))}
@@ -137,7 +158,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         {activityId && (
           <Level title="Subactivity · optional">
             {subs.map((x) => (
-              <Chip key={x.id} on={subactivityId === x.id} onClick={() => setSubactivityId(subactivityId === x.id ? '' : x.id)}>
+              <Chip key={x.id} on={subactivityId === x.id} onClick={() => { const v = subactivityId === x.id ? '' : x.id; setSubactivityId(v); loadCounts(nameOf(categoryId, activityId, v)); }}>
                 {x.name}
               </Chip>
             ))}
@@ -145,15 +166,40 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
           </Level>
         )}
         <Field label="Day">{(id) => <Input id={id} type="date" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />}</Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="How much · optional">{(id) => <Input id={id} type="number" min={0} inputMode="decimal" placeholder="300" value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
-          <Field label="Unit">{(id) => <Input id={id} placeholder="squats, km…" value={unit} onChange={(e) => setUnit(e.target.value)} />}</Field>
-        </div>
-        <Field label="Time · optional" hint={parsed ? `= ${formatDuration(parsed)}` : range ? `= ${formatDuration(range.seconds)} (from start–end)` : 'H:MM · e.g. 30 → 0:30'}>
+        <Level title="What do you count?">
+          <Chip on={useTime} onClick={() => setUseTime(!useTime)}>Time</Chip>
+          {COUNT_PRESETS.map((p) => (
+            <Chip key={p.name} on={metrics.some((m) => m.name.toLowerCase() === p.name.toLowerCase())} onClick={() => toggleMetric(p)}>{p.name}</Chip>
+          ))}
+          {metrics.filter((m) => !COUNT_PRESETS.some((p) => p.name.toLowerCase() === m.name.toLowerCase())).map((m) => (
+            <Chip key={m.id} on onClick={() => setMetrics(metrics.filter((x) => x.id !== m.id))}>{m.name}</Chip>
+          ))}
+          {custom ? (
+            <div className="flex w-full gap-2">
+              <Input aria-label="What" placeholder="What (e.g. Squats)" value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} />
+              <Input aria-label="Unit of custom" placeholder="unit" className="max-w-[6rem]" value={custom.unit} onChange={(e) => setCustom({ ...custom, unit: e.target.value })} />
+              <Button variant="primary" onClick={() => { if (custom.name.trim()) setMetrics([...metrics, { id: uuid(), name: custom.name.trim(), unit: custom.unit.trim() || custom.name.trim().toLowerCase() }]); setCustom(null); }}>Add</Button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setCustom({ name: '', unit: '' })} className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl border border-dashed border-line px-4 text-sm font-semibold text-accent hover:bg-surface2">
+              <Icon name="plus" size={16} /> Custom
+            </button>
+          )}
+        </Level>
+        {metrics.length > 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            {metrics.map((m) => (
+              <Field key={m.id} label={m.agg === 'max' ? `${m.name} (${m.unit})` : m.name}>
+                {(id) => <Input id={id} type="number" min={0} inputMode="decimal" placeholder="0" value={vals[m.id] ?? ''} onChange={(e) => setVals({ ...vals, [m.id]: e.target.value })} />}
+              </Field>
+            ))}
+          </div>
+        )}
+        {useTime && <Field label="Time · optional" hint={parsed ? `= ${formatDuration(parsed)}` : range ? `= ${formatDuration(range.seconds)} (from start–end)` : 'H:MM · e.g. 30 → 0:30'}>
           {(id) => (
             <Input id={id} inputMode="numeric" autoComplete="off" placeholder="0:00" value={dur} onChange={(e) => setDur(maskClockInput(e.target.value))} className="max-w-[10rem] text-center font-mono text-xl tabular-nums sm:text-xl" />
           )}
-        </Field>
+        </Field>}
         <details className="group rounded-xl border border-line">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-muted">
             <span className="flex-1">Part of a target · optional</span>

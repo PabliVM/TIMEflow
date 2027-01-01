@@ -4,12 +4,25 @@ import { uuid } from '@/domain/ids';
 import type { GoalMetric } from '@/domain/types';
 import { IconButton, Input } from '../primitives';
 
+/** Lo que se puede contar en un track. */
+export const COUNT_PRESETS: Omit<GoalMetric, 'id'>[] = [
+  { name: 'Sets', unit: 'sets' },
+  { name: 'Reps', unit: 'reps' },
+  { name: 'Max weight', unit: 'kg', agg: 'max' },
+  { name: 'Drop sets', unit: 'drop sets' },
+  { name: 'Pages read', unit: 'pages' },
+  { name: 'Distance', unit: 'km' },
+];
+
 const PRESETS: Omit<GoalMetric, 'id'>[] = [
   { name: 'Pages read', unit: 'pages' },
   { name: 'Words learned', unit: 'words' },
   { name: 'Exercises done', unit: 'exercises' },
   { name: 'Distance', unit: 'km' },
   { name: 'Reps', unit: 'reps' },
+  { name: 'Sets', unit: 'sets' },
+  { name: 'Max weight', unit: 'kg', agg: 'max' },
+  { name: 'Drop sets', unit: 'drop sets' },
 ];
 
 /** Medidas propias del objetivo además del tiempo (p. ej. páginas leídas), con meta opcional. */

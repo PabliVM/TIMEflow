@@ -199,8 +199,9 @@ export function DayList({ entries, date }: { entries: TimeEntry[]; date?: string
         for (const e of grp.entries) {
           const g = e.goalId ? snapshot.goals.find((x) => x.id === e.goalId) : undefined;
           for (const [id, v] of Object.entries(e.measures ?? {})) {
-            const u = g?.metrics?.find((m) => m.id === id)?.unit;
-            if (u && v > 0) byUnit.set(u, (byUnit.get(u) ?? 0) + v);
+            const m = g?.metrics?.find((x) => x.id === id);
+            const u = m?.unit;
+            if (u && v > 0) byUnit.set(u, m?.agg === 'max' ? Math.max(byUnit.get(u) ?? 0, v) : (byUnit.get(u) ?? 0) + v);
           }
         }
         const total = [secs ? formatDuration(secs) : '', ...[...byUnit].map(([u, v]) => `${formatAmount(v)} ${u}`)].filter(Boolean).join(' · ') || plural(grp.entries.length, 'time');

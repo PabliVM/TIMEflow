@@ -124,6 +124,8 @@ export interface GoalMetric {
   target?: number;
   /** Páginas: página en la que vas (el siguiente registro parte de aquí). */
   position?: number;
+  /** Cómo se suman varios registros: 'max' para el peso máximo (por defecto, suma). */
+  agg?: 'max';
 }
 
 /** Tarea concreta de la semana. */

@@ -11,6 +11,7 @@ import type { Goal, TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { readLocal, writeLocal } from '../hooks';
 import { Icon } from '../icons';
+import { GoalForm } from './GoalForm';
 import { Button, Field, Input, Sheet, Textarea, cx } from '../primitives';
 import { useUI } from '../ui-context';
 import type { QuickLogRequest } from '../ui-context';
@@ -39,6 +40,7 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
   const linkedActivity =
     links.find((l) => l.activityId)?.activityId ??
     (links.find((l) => l.subactivityId) ? lookup.subactivity.get(links.find((l) => l.subactivityId)!.subactivityId!)?.activityId : undefined);
+  const [editing, setEditing] = useState(false);
   const [activityId, setActivityId] = useState<string | undefined>(() => {
     const a = req.activityId ?? goal.logActivityId ?? last?.activityId ?? linkedActivity;
     return a && lookup.activity.has(a) ? a : undefined;
@@ -202,6 +204,12 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
             </button>
           </div>
         )}
+        {goal.type === 'log' && (
+          <button type="button" onClick={() => setEditing(true)} className="-mt-2 self-start text-xs font-semibold text-accent">
+            Edit what you count{metrics.length ? ` · ${metrics.map((m) => m.name).join(', ')}` : ''}
+          </button>
+        )}
+        {editing && <GoalForm goalId={goal.id} onClose={() => setEditing(false)} />}
         {needsCategory ? (
           <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted">Where does this goal belong?</span>
