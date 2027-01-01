@@ -100,7 +100,7 @@ export function EntryDetail() {
         {e.method === 'sleep' && (
           <Row label="Sleep rating">
             <span className={cx('font-semibold', SLEEP_TONE[rateSleep(e.durationSeconds, e.sleepQuality).label])}>{rateSleep(e.durationSeconds, e.sleepQuality).label}</span>
-            <span className="text-muted"> · {rateSleep(e.durationSeconds, e.sleepQuality).score}/100</span>
+            <span className="text-muted"> · level {rateSleep(e.durationSeconds, e.sleepQuality).level}/5</span>
             <span className="block text-xs text-muted">{rateSleep(e.durationSeconds, e.sleepQuality).reason}</span>
           </Row>
         )}

@@ -290,12 +290,15 @@ test('just track vinculado a un objetivo: sus registros cuentan en el objetivo',
   assert.deepEqual(childGoalsOf('p', links, [parent, child]).map((g) => g.name), ['Running']);
 });
 
-test('valoración del sueño por horas y calidad', async () => {
+test('valoración del sueño: la calidad se ajusta por horas', async () => {
   const { rateSleep } = await import('./sleep');
   assert.equal(rateSleep(8 * 3600).label, 'Great');
-  assert.equal(rateSleep(8 * 3600, 2).label, 'Good');
-  assert.equal(rateSleep(6.5 * 3600).label, 'Good');
-  assert.equal(rateSleep(5.5 * 3600, 2).label, 'Poor');
-  assert.equal(rateSleep(4 * 3600).label, 'Poor');
-  assert.match(rateSleep(8 * 3600, 4).reason, /7–9 h.*quality 4\/5/);
+  assert.equal(rateSleep(4 * 3600).label, 'Bad');
+  assert.equal(rateSleep(10 * 3600, 2).level, 3);
+  assert.match(rateSleep(10 * 3600, 2).reason, /lifts it one level/);
+  assert.equal(rateSleep(4 * 3600, 5).level, 3);
+  assert.match(rateSleep(4 * 3600, 5).reason, /lowers it 2 levels/);
+  assert.equal(rateSleep(5.5 * 3600, 4).level, 3);
+  assert.equal(rateSleep(8 * 3600, 4).level, 4);
+  assert.equal(rateSleep(10 * 3600, 5).level, 5);
 });
