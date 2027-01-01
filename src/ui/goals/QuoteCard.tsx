@@ -1,21 +1,50 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { quoteOfDay } from '@/domain/quotes';
 import { useToday } from '../hooks';
+import { Icon } from '../icons';
 import { IconButton } from '../primitives';
 
 /** Frase motivadora del día, con opción de ver otra. */
 export function QuoteCard({ compact }: { compact?: boolean }) {
   const today = useToday();
   const [offset, setOffset] = useState(0);
+  // Letra lo más grande posible (hasta 1.9rem) que quepa en 2 líneas.
+  const ref = useRef<HTMLQuoteElement>(null);
+  const [size, setSize] = useState(1.9);
+  const text = quoteOfDay(today, offset);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      let s = 1.9;
+      el.style.fontSize = `${s}rem`;
+      while (s > 0.95 && el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 2 + 2) {
+        s = Math.round((s - 0.05) * 100) / 100;
+        el.style.fontSize = `${s}rem`;
+      }
+      setSize(s);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el.parentElement!);
+    return () => ro.disconnect();
+  }, [text]);
   if (compact)
     return (
-      <figure className="relative flex min-h-36 items-center rounded-3xl border border-line bg-surface/80 px-5 py-6 pr-12 backdrop-blur md:min-h-40 md:px-8">
-        <blockquote className="font-display text-[1.6rem] font-semibold leading-tight tracking-tight text-fg md:text-3xl" style={{ textWrap: 'balance' }}>
+      <figure className="relative rounded-3xl border border-line bg-surface/80 px-4 pb-7 pt-4 backdrop-blur md:px-8">
+        <blockquote ref={ref} className="font-display font-semibold leading-tight tracking-tight text-fg" style={{ fontSize: `${size}rem` }}>
           “{quoteOfDay(today, offset)}”
         </blockquote>
-        <IconButton icon="restore" label="Show another line" onClick={() => setOffset(offset + 1)} className="absolute bottom-1.5 right-1.5 text-muted" />
+        <button
+          type="button"
+          aria-label="Show another line"
+          onClick={() => setOffset(offset + 1)}
+          className="absolute bottom-1 right-2 grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-surface2"
+        >
+          <Icon name="restore" size={14} />
+        </button>
       </figure>
     );
   return (

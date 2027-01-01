@@ -11,7 +11,7 @@ export const QUOTES = [
   'Ten honest minutes beat an hour you only planned.',
   'What you repeat, you become. Choose the repetition.',
   'Don’t wait to feel ready. Start, and readiness catches up.',
-  'Your calendar tells the truth about your priorities. Make it say what you mean.',
+  'Your calendar shows your real priorities. Make it say what you mean.',
   'Every milestone was once a first, clumsy attempt.',
   'Consistency is just starting again, as many times as it takes.',
   'You are not behind. You are exactly at the start of the next step.',
