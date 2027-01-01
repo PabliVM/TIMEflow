@@ -7,6 +7,7 @@ import { formatAmount, GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goa
 import type { GoalProgress } from '@/domain/goals';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
 import type { Lookup } from '@/domain/hierarchy';
+import { KpiList } from '../goals/Kpis';
 import { uuid } from '@/domain/ids';
 import { diffDays, nowIso } from '@/domain/time';
 import type { Goal, GoalLink, GoalStatus } from '@/domain/types';
@@ -98,6 +99,7 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
           {parent && <span className="font-semibold text-accent">· part of {parent.name}</span>}
         </div>
         {goal.description && <p className="text-sm">{goal.description}</p>}
+        <KpiList goal={goal} />
 
         {goal.type === 'log' ? (
           <div className="flex items-baseline justify-between gap-2">

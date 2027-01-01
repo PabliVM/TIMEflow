@@ -15,6 +15,7 @@ import { addDays, addMonths, diffDays, endOfMonth, rangeKeys, startOfMonth, star
 import { useStore } from '@/state/store';
 import { Card, Dot, Empty, Field, Input, ProgressBar, Segmented, cx } from '../primitives';
 import type { AnalysisData } from './AnalysisView';
+import { KpiList } from '../goals/Kpis';
 
 const hours = (s: number) => Math.round((s / 3600) * 100) / 100;
 const tooltipDuration = (v: unknown) => formatDuration(Number(v) * 3600);
@@ -357,6 +358,27 @@ function GoalsProgress() {
   );
 }
 
+function GoalKpis() {
+  const { snapshot } = useStore();
+  const goals = snapshot.goals.filter((g) => !g.archived && g.kpis?.length);
+  return (
+    <Card title="Goal KPIs">
+      {!goals.length ? (
+        <Empty>Add KPIs to a goal (Targets › Edit) to follow them here.</Empty>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {goals.map((g) => (
+            <div key={g.id} className="flex flex-col gap-2">
+              <span className="text-sm font-semibold">{g.name}</span>
+              <KpiList goal={g} />
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function TenThousand({ data }: { data: AnalysisData }) {
   const { snapshot, lookup } = useStore();
   const all = applyFilter(snapshot.entries, data.filter, data.ctx, true);
@@ -394,6 +416,7 @@ export function StatsTab({ data }: { data: AnalysisData }) {
       <Ranking data={data} />
       <Sleep data={data} />
       <GoalsProgress />
+      <GoalKpis />
       <div className="lg:col-span-2"><TenThousand data={data} /></div>
     </div>
   );

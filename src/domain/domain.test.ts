@@ -315,3 +315,20 @@ test('objetivo Amount que incluye un track: cuenta sus cantidades', async () => 
   assert.equal(p.amount, 150);
   assert.equal(p.seconds, 600);
 });
+
+test('KPI: páginas por día y días por semana (últimas 4 semanas)', async () => {
+  const { kpiValue } = await import('./kpi');
+  const g: Goal = {
+    id: 'g', name: 'Leer', description: '', type: 'amount', targetValue: 1000, startDate: '2026-11-01', status: 'in_progress', archived: false, showTenThousand: false,
+    createdAt: T, updatedAt: T, primaryMetricId: 'p', metrics: [{ id: 'p', name: 'Pages read', unit: 'pages' }],
+  };
+  const es = [
+    entry({ id: 'a', date: '2026-12-30', goalId: 'g', durationSeconds: 1800, measures: { p: 20 } }),
+    entry({ id: 'b', date: '2026-12-31', goalId: 'g', durationSeconds: 1800, measures: { p: 40 } }),
+  ];
+  const perDay = kpiValue(g, [], es, new Map(), { id: 'k', kind: 'per_day', metricId: 'p', target: 25 }, '2027-01-01');
+  assert.equal(perDay.value, 30);
+  assert.equal(perDay.ratio, 1);
+  const days = kpiValue(g, [], es, new Map(), { id: 'k2', kind: 'days_week' }, '2027-01-01');
+  assert.equal(days.value, 0.5);
+});

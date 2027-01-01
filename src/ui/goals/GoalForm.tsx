@@ -10,6 +10,7 @@ import { useStore, UserError } from '@/state/store';
 import { Button, Field, Input, Select, Sheet, Textarea, cx } from '../primitives';
 import { Icon } from '../icons';
 import { useUI } from '../ui-context';
+import { KpiEditor } from './Kpis';
 import { MetricEditor } from './Metrics';
 import { MilestoneEditor } from './Milestones';
 
@@ -44,6 +45,7 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
     unit: primary?.unit ?? 'pages',
     position: primary?.position,
   });
+  const [primaryId] = useState(() => g.primaryMetricId ?? uuid());
   const otherMetrics = (g.metrics ?? []).filter((m) => m.id !== g.primaryMetricId || g.type !== 'amount');
 
   const save = async () => {
@@ -57,7 +59,7 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
       let metrics = (g.metrics ?? []).map((m) => ({ ...m, name: m.name.trim(), unit: m.unit.trim() || m.name.trim().toLowerCase() })).filter((m) => m.name);
       let primaryMetricId = g.primaryMetricId;
       if (g.type === 'amount') {
-        primaryMetricId = primaryMetricId ?? uuid();
+        primaryMetricId = primaryMetricId ?? primaryId;
         const main = {
           id: primaryMetricId,
           name: amountMetric.name.trim(),
@@ -306,6 +308,7 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
           exclude={g.type === 'amount' ? [amountMetric.name] : []}
           onChange={(others) => set({ metrics: g.type === 'amount' && primary ? [primary, ...others] : others })}
         />
+        <KpiEditor value={g.kpis ?? []} metrics={g.type === 'amount' ? [{ id: primaryId, name: amountMetric.name, unit: amountMetric.unit }, ...otherMetrics] : (g.metrics ?? [])} onChange={(kpis) => set({ kpis })} />
         <MilestoneEditor value={g.milestones ?? []} onChange={(milestones) => set({ milestones })} />
         <label className="flex min-h-11 items-center gap-3 text-sm">
           <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--accent))]" checked={g.showTenThousand} onChange={(e) => set({ showTenThousand: e.target.checked })} />

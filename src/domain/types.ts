@@ -92,6 +92,7 @@ export interface Goal extends Base {
   primaryMetricId?: ID;
   /** Semana anterior (para darle contexto a la siguiente). */
   lastWeek?: WeekPlan;
+  kpis?: GoalKpi[];
 }
 
 /** Hito de un objetivo; conseguido cuando tiene fecha. */
@@ -126,6 +127,16 @@ export interface GoalMetric {
   position?: number;
   /** Cómo se suman varios registros: 'max' para el peso máximo (por defecto, suma). */
   agg?: 'max';
+}
+
+/** KPI de un objetivo: un número que quieres vigilar (p. ej. páginas/día, días/semana). */
+export interface GoalKpi {
+  id: ID;
+  /** per_day: media por día que lo haces · days_week: días por semana · per_week: total por semana · best: mejor registro. */
+  kind: 'per_day' | 'days_week' | 'per_week' | 'best';
+  /** Medida del objetivo; sin ella, tiempo. */
+  metricId?: ID;
+  target?: number;
 }
 
 /** Tarea concreta de la semana. */
