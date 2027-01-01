@@ -19,7 +19,8 @@ export const sameName = (a?: string, b?: string) => !!a && !!b && a.trim().toLoc
 /** Ficha compacta: 75 % nombre, 25 % duración. */
 /** Duración del registro, o sus cantidades si no tiene tiempo (p. ej. "25 pages"). */
 export const entryAmount = (e: TimeEntry, goals: Goal[]) =>
-  e.durationSeconds ? formatDuration(e.durationSeconds) : (e.measures && measuresText(e, goals)) || (e.goalId ? 'Done' : formatDuration(0));
+  [e.durationSeconds ? formatDuration(e.durationSeconds) : '', (e.measures && measuresText(e, goals)) || ''].filter(Boolean).join(' · ') ||
+  (e.goalId ? 'Done' : formatDuration(0));
 
 export function EntryChip({ entry }: { entry: TimeEntry }) {
   const { lookup, subsByEntry, snapshot } = useStore();

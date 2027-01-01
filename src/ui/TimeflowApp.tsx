@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { StoreProvider, useStore } from '@/state/store';
 import { AnalysisView } from './analysis/AnalysisView';
 import { EntryDetail } from './entry/EntryDetail';
+import { NewTrackForm } from './goals/NewTrackForm';
 import { GoalForm } from './goals/GoalForm';
 import { GoalsView } from './goals/GoalsView';
 import { NewMenu } from './NewMenu';
@@ -150,14 +151,8 @@ function Shell() {
         </nav>
       </div>
 
-      {ui.goalFormOpen && (
-        <GoalForm
-          initialType={ui.goalFormOpen === 'log' ? 'log' : undefined}
-          onClose={() => ui.setGoalFormOpen(false)}
-          // Track nuevo: al guardarlo se abre su registro.
-          onSaved={ui.goalFormOpen === 'log' ? (id) => ui.openQuickLog({ goalId: id }) : undefined}
-        />
-      )}
+      {ui.goalFormOpen === 'log' && <NewTrackForm onClose={() => ui.setGoalFormOpen(false)} />}
+      {ui.goalFormOpen === true && <GoalForm onClose={() => ui.setGoalFormOpen(false)} />}
       <QuickLog />
       <EntryForm />
       <SleepForm />
