@@ -32,7 +32,7 @@ interface ConfirmOptions {
 
 interface UIValue {
   entryForm: EntryFormRequest | null;
-  sleepForm: { entryId?: string } | null;
+  sleepForm: { entryId?: string; date?: string } | null;
   detailId: string | null;
   timerOpen: boolean;
   openEntryForm(r?: EntryFormRequest): void;
@@ -42,7 +42,8 @@ interface UIValue {
   quickLog: QuickLogRequest | null;
   openQuickLog(r: QuickLogRequest | null): void;
   setGoalFormOpen(v: boolean | 'log'): void;
-  openSleepForm(entryId?: string): void;
+  /** date: día en que te despiertas (por defecto, hoy). */
+  openSleepForm(entryId?: string, date?: string): void;
   openDetail(id: string): void;
   setTimerOpen(v: boolean): void;
   closeAll(): void;
@@ -62,7 +63,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [entryForm, setEntryForm] = useState<EntryFormRequest | null>(null);
   const [goalFormOpen, setGoalFormOpen] = useState<boolean | 'log'>(false);
   const [quickLog, setQuickLog] = useState<QuickLogRequest | null>(null);
-  const [sleepForm, setSleepForm] = useState<{ entryId?: string } | null>(null);
+  const [sleepForm, setSleepForm] = useState<{ entryId?: string; date?: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [timerOpen, setTimerOpen] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
@@ -104,9 +105,9 @@ export function UIProvider({ children }: { children: ReactNode }) {
         setDetailId(null);
         setQuickLog(r);
       },
-      openSleepForm: (entryId) => {
+      openSleepForm: (entryId, date) => {
         setDetailId(null);
-        setSleepForm({ entryId });
+        setSleepForm({ entryId, date });
       },
       openDetail: setDetailId,
       setTimerOpen,

@@ -7,6 +7,8 @@ import { formatAmount, measuresText } from '@/domain/goals';
 import { rateSleep, SLEEP_TONE } from '@/domain/sleep';
 import type { Goal, TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
+import { todayKey } from '@/domain/time';
+import { Icon } from '../icons';
 import { Dot, Empty, cx } from '../primitives';
 import { useUI } from '../ui-context';
 
@@ -111,13 +113,34 @@ export function CategorySummary({ entries, title, compact }: { entries: TimeEntr
 }
 
 /** Lista cronológica del día en tarjetas. */
-export function DayList({ entries }: { entries: TimeEntry[] }) {
+export function DayList({ entries, date }: { entries: TimeEntry[]; date?: string }) {
   const { lookup, subsByEntry, snapshot } = useStore();
   const { openDetail } = useUI();
   const use24 = snapshot.settings.use24h;
-  if (!entries.length) return <Empty>No entries on this day.</Empty>;
+  const ui = useUI();
+  // El sueño siempre arriba: si falta, queda pendiente para meterlo con un toque.
+  const sleepPending = !!date && date <= todayKey() && !entries.some((e) => e.method === 'sleep');
+  if (!entries.length && !sleepPending) return <Empty>No entries on this day.</Empty>;
   return (
     <ul className="flex flex-col gap-2">
+      {sleepPending && (
+        <li>
+          <button
+            type="button"
+            onClick={() => ui.openSleepForm(undefined, date)}
+            className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-dashed border-line bg-surface/70 px-3 py-2 text-left hover:bg-surface2"
+          >
+            <span className="h-9 w-1 shrink-0 rounded-full bg-line" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">Sleep</span>
+              <span className="block text-xs text-muted">Pending · tap to log</span>
+            </span>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+              <Icon name="plus" size={18} />
+            </span>
+          </button>
+        </li>
+      )}
       {sortDayEntries(entries).map((e) => {
         const subs = subsByEntry.get(e.id) ?? [];
         const color = categoryColor(lookup, e.categoryId);

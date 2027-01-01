@@ -16,16 +16,16 @@ import type { Selection } from './HierarchyPicker';
 export function SleepForm() {
   const { sleepForm } = useUI();
   if (!sleepForm) return null;
-  return <SleepFormInner key={sleepForm.entryId ?? 'new'} entryId={sleepForm.entryId} />;
+  return <SleepFormInner key={sleepForm.entryId ?? `new-${sleepForm.date ?? ''}`} entryId={sleepForm.entryId} date={sleepForm.date} />;
 }
 
-function SleepFormInner({ entryId }: { entryId?: string }) {
+function SleepFormInner({ entryId, date }: { entryId?: string; date?: string }) {
   const store = useStore();
   const ui = useUI();
   const { snapshot, subsByEntry } = store;
   const st = snapshot.settings;
   const existing = entryId ? snapshot.entries.find((e) => e.id === entryId) : undefined;
-  const today = todayKey();
+  const today = date ?? todayKey();
   const [id] = useState(() => existing?.id ?? uuid());
   const [bed, setBed] = useState(existing?.startAt ? toLocalInput(existing.startAt) : `${addDays(today, -1)}T23:00`);
   const [wake, setWake] = useState(existing?.endAt ? toLocalInput(existing.endAt) : `${today}T07:00`);

@@ -75,7 +75,7 @@ export function RegisterView() {
       <QuoteCard compact />
 
 
-      {showSleepHint && (
+      {showSleepHint && view !== 'day' && (
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pl-4 text-sm">
           <Icon name="moon" size={18} className="shrink-0 text-accent" />
           <span className="min-w-0 flex-1">Last night’s sleep isn’t logged.</span>
@@ -120,7 +120,7 @@ export function RegisterView() {
             />
           </div>
           {dayMode === 'detail' ? (
-            <DayList entries={byDate.get(cursor) ?? []} />
+            <DayList entries={byDate.get(cursor) ?? []} date={cursor} />
           ) : (
             <div className="rounded-2xl border border-line bg-surface p-4">
               <CategorySummary entries={byDate.get(cursor) ?? []} />
