@@ -329,7 +329,7 @@ function Sleep({ data }: { data: AnalysisData }) {
 
 function GoalsProgress() {
   const { snapshot, subsByEntry } = useStore();
-  const goals = snapshot.goals.filter((g) => !g.archived && g.type !== 'result');
+  const goals = snapshot.goals.filter((g) => !g.archived && (g.type === 'time' || g.type === 'frequency'));
   return (
     <Card title="Goal progress">
       {!goals.length ? (

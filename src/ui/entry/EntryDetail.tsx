@@ -2,7 +2,7 @@
 
 import { formatDayLong, formatDuration, formatTime } from '@/domain/format';
 import { categoryColor, entryLabel, entryPath } from '@/domain/hierarchy';
-import { milestonesOfEntry } from '@/domain/goals';
+import { measuresText, milestonesOfEntry } from '@/domain/goals';
 import { METHOD_LABEL } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { Icon } from '../icons';
@@ -73,7 +73,8 @@ export function EntryDetail() {
         <Dot color={categoryColor(lookup, e.categoryId)} />
         <span className="truncate">{entryPath(e, lookup)}</span>
       </div>
-      <p className="font-mono text-3xl font-semibold tabular-nums">{formatDuration(e.durationSeconds)}</p>
+      <p className="font-mono text-3xl font-semibold tabular-nums">{e.durationSeconds || !e.measures ? formatDuration(e.durationSeconds) : measuresText(e, snapshot.goals)}</p>
+      {!!e.durationSeconds && measuresText(e, snapshot.goals) && <p className="text-sm font-semibold text-accent">{measuresText(e, snapshot.goals)}</p>}
       <dl className="mt-4">
         <Row label="Date">{formatDayLong(e.date)}</Row>
         {e.startAt && e.endAt && (

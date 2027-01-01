@@ -14,6 +14,8 @@ import { useToday } from '../hooks';
 import { Button, Card, Empty, ProgressBar, Segmented, Sheet, cx } from '../primitives';
 import { useUI } from '../ui-context';
 import { GoalForm } from '../goals/GoalForm';
+import { GoalLogCard } from '../goals/GoalLog';
+import { entryAmount } from '../register/shared';
 import { GoalPlanCard } from '../goals/GoalPlan';
 import { AddMilestone, MilestoneList } from '../goals/Milestones';
 import { Icon } from '../icons';
@@ -21,6 +23,7 @@ import { Icon } from '../icons';
 function progressText(g: Goal, p: GoalProgress) {
   if (g.type === 'time') return `${formatDuration(p.seconds)} / ${formatDuration(g.targetValue ?? 0)}`;
   if (g.type === 'frequency') return `${p.count} / ${plural(g.targetValue ?? 0, 'session')}`;
+  if (g.type === 'log') return `${plural(p.byDate.size, 'day')} · ${formatDuration(p.seconds)}`;
   const h = milestoneCount(g);
   return h.total ? `${h.done} / ${plural(h.total, 'milestone')}` : GOAL_STATUS_LABEL[g.status];
 }
@@ -77,7 +80,12 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
         </div>
         {goal.description && <p className="text-sm">{goal.description}</p>}
 
-        {goal.type === 'result' ? (
+        {goal.type === 'log' ? (
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="font-mono text-2xl font-semibold tabular-nums">{plural(p.byDate.size, 'day')}</span>
+            <span className="text-sm text-muted">{formatDuration(p.seconds)} in total</span>
+          </div>
+        ) : goal.type === 'result' ? (
           <Segmented value={goal.status} onChange={setStatus} options={(Object.keys(GOAL_STATUS_LABEL) as GoalStatus[]).map((s) => ({ value: s, label: GOAL_STATUS_LABEL[s] }))} />
         ) : (
           <div className="flex flex-col gap-2">
@@ -113,6 +121,8 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
             </div>
           </Card>
         )}
+
+        <GoalLogCard goal={goal} onClose={onClose} />
 
         <GoalPlanCard goal={goal} onClose={onClose} />
 
@@ -154,7 +164,7 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
                   <span className="h-2 w-2 rounded-full" style={{ background: categoryColor(lookup, e.categoryId) }} />
                   <span className="min-w-0 flex-1 truncate">{entryLabel(e, subsByEntry.get(e.id) ?? [], lookup)}</span>
                   <span className="text-xs text-muted">{formatDayLong(e.date)}</span>
-                  <span className="w-16 text-right tabular-nums">{formatDuration(e.durationSeconds)}</span>
+                  <span className="shrink-0 text-right tabular-nums">{entryAmount(e, snapshot.goals)}</span>
                 </li>
               ))}
             </ul>
@@ -210,7 +220,7 @@ export function GoalList({ filter = 'active', showNew = true }: { filter?: GoalF
                   </span>
                   <StatusPill status={g.status} />
                 </div>
-                {g.type !== 'result' ? (
+                {g.type === 'log' ? null : g.type !== 'result' ? (
                   <ProgressBar ratio={p.ratio ?? 0} />
                 ) : (
                   milestoneCount(g).total > 0 && <ProgressBar ratio={milestoneCount(g).done / milestoneCount(g).total} />

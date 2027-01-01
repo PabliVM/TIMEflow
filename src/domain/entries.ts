@@ -47,12 +47,14 @@ export interface EntryValidationInput {
   categoryId?: string;
   durationSeconds: number;
   subactivities: { durationSeconds?: number }[];
+  /** Permite duración 0 (registro solo con cantidades de un objetivo). */
+  allowZeroDuration?: boolean;
 }
 
 export function validateEntry(input: EntryValidationInput): string[] {
   const errors: string[] = [];
   if (!input.categoryId) errors.push('Choose a category.');
-  if (!Number.isFinite(input.durationSeconds) || input.durationSeconds <= 0)
+  if (!Number.isFinite(input.durationSeconds) || input.durationSeconds < 0 || (input.durationSeconds === 0 && !input.allowZeroDuration))
     errors.push('Duration must be greater than 0.');
   else if (input.durationSeconds > MAX_ENTRY_SECONDS) errors.push('An entry can’t exceed 24 h.');
   const known = input.subactivities.map((s) => s.durationSeconds ?? 0);

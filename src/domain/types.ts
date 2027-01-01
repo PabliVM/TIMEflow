@@ -46,6 +46,8 @@ export interface TimeEntry extends Base {
   pausedSeconds?: number;
   method: EntryMethod;
   goalId?: ID;
+  /** Cantidades de las medidas del objetivo (id de medida → valor), p. ej. páginas leídas. */
+  measures?: Record<ID, number>;
   sleepQuality?: number;
   notes: string;
 }
@@ -58,7 +60,8 @@ export interface EntrySubactivity {
   durationSeconds?: number;
 }
 
-export type GoalType = 'time' | 'frequency' | 'result';
+/** log: sin meta ni mínimo, solo ir registrando lo que se hace cada día. */
+export type GoalType = 'time' | 'frequency' | 'result' | 'log';
 export type GoalStatus = 'pending' | 'in_progress' | 'achieved';
 
 export interface Goal extends Base {
@@ -79,6 +82,7 @@ export interface Goal extends Base {
   baseline?: string;
   plan?: GoalPlan;
   week?: WeekPlan;
+  metrics?: GoalMetric[];
   /** Semana anterior (para darle contexto a la siguiente). */
   lastWeek?: WeekPlan;
 }
@@ -102,6 +106,15 @@ export interface PlanItem {
   minutes: number;
   activityId?: ID;
   notes: string;
+}
+
+/** Medida propia de un objetivo además del tiempo (p. ej. páginas leídas). */
+export interface GoalMetric {
+  id: ID;
+  name: string;
+  unit: string;
+  /** Meta opcional para el total. */
+  target?: number;
 }
 
 /** Tarea concreta de la semana. */

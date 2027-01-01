@@ -1,4 +1,5 @@
 import { formatDuration } from './format';
+import { measuresText } from './goals';
 import { buildLookup } from './hierarchy';
 import { groupSubsByEntry } from './entries';
 import { DEFAULT_SETTINGS, METHOD_LABEL, SCHEMA_VERSION } from './types';
@@ -110,7 +111,7 @@ export function entriesToCsv(s: Snapshot, entries: TimeEntry[]): string {
   const lk = buildLookup(s);
   const subsBy = groupSubsByEntry(s.entrySubactivities);
   const goals = new Map(s.goals.map((g) => [g.id, g.name]));
-  const header = ['Date', 'Category', 'Activity', 'Subactivities', 'Start', 'End', 'Duration', 'Duration (s)', 'Method', 'Goal', 'Sleep quality', 'Notes'];
+  const header = ['Date', 'Category', 'Activity', 'Subactivities', 'Start', 'End', 'Duration', 'Duration (s)', 'Method', 'Goal', 'Amounts', 'Sleep quality', 'Notes'];
   const rows = [...entries]
     .sort((a, b) => a.date.localeCompare(b.date) || (a.startAt ?? '').localeCompare(b.startAt ?? ''))
     .map((e) => {
@@ -131,6 +132,7 @@ export function entriesToCsv(s: Snapshot, entries: TimeEntry[]): string {
         e.durationSeconds,
         METHOD_LABEL[e.method],
         e.goalId ? goals.get(e.goalId) : '',
+        measuresText(e, s.goals),
         e.sleepQuality ?? '',
         e.notes,
       ].map(csvCell).join(';');

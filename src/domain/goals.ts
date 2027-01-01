@@ -1,5 +1,5 @@
 import { subactivitySeconds } from './entries';
-import type { EntrySubactivity, Goal, GoalLink, TimeEntry } from './types';
+import type { EntrySubactivity, Goal, GoalLink, GoalMetric, TimeEntry } from './types';
 
 export interface Contribution {
   matched: boolean;
@@ -71,7 +71,10 @@ export function goalProgress(
 export const TEN_THOUSAND_HOURS = 10000 * 3600;
 
 export const GOAL_STATUS_LABEL = { pending: 'Pending', in_progress: 'In progress', achieved: 'Achieved' } as const;
-export const GOAL_TYPE_LABEL = { time: 'Time', frequency: 'Frequency', result: 'Outcome' } as const;
+export const GOAL_TYPE_LABEL = { time: 'Time', frequency: 'Frequency', result: 'Outcome', log: 'Just track' } as const;
+
+/** Objetivos con meta numérica (tiempo o sesiones). */
+export const hasNumericTarget = (g: Goal) => g.type === 'time' || g.type === 'frequency';
 
 export function milestoneCount(goal: Goal) {
   const list = goal.milestones ?? [];
@@ -81,4 +84,73 @@ export function milestoneCount(goal: Goal) {
 /** Hitos marcados en un registro concreto. */
 export function milestonesOfEntry(goals: Goal[], entryId: string) {
   return goals.flatMap((g) => (g.milestones ?? []).filter((m) => m.entryId === entryId).map((m) => ({ goal: g, milestone: m })));
+}
+
+export interface MetricTotal {
+  metric: GoalMetric;
+  total: number;
+  thisWeek: number;
+}
+
+/** Totales de las medidas propias del objetivo (solo registros vinculados a él). */
+export function metricTotals(goal: Goal, entries: TimeEntry[], weekStart: string): MetricTotal[] {
+  return (goal.metrics ?? []).map((metric) => {
+    let total = 0;
+    let thisWeek = 0;
+    for (const e of entries) {
+      if (e.goalId !== goal.id) continue;
+      const v = e.measures?.[metric.id];
+      if (!v) continue;
+      total += v;
+      if (e.date >= weekStart) thisWeek += v;
+    }
+    return { metric, total, thisWeek };
+  });
+}
+
+/** Texto corto de las cantidades de un registro: "25 pages · 40 words". */
+export function measuresText(entry: TimeEntry, goals: Goal[]): string {
+  if (!entry.measures || !entry.goalId) return '';
+  const goal = goals.find((g) => g.id === entry.goalId);
+  return (goal?.metrics ?? [])
+    .filter((m) => entry.measures![m.id])
+    .map((m) => `${formatAmount(entry.measures![m.id])} ${m.unit}`)
+    .join(' · ');
+}
+
+export const formatAmount = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 2 });
+
+export interface GoalDay {
+  seconds: number;
+  entries: TimeEntry[];
+}
+
+/** Días en los que se trabajó el objetivo, con el tiempo atribuido y sus registros. */
+export function goalDays(goal: Goal, links: GoalLink[], entries: TimeEntry[], subsByEntry: Map<string, EntrySubactivity[]>): Map<string, GoalDay> {
+  const days = new Map<string, GoalDay>();
+  for (const e of entries) {
+    const c = goalContribution(goal, links, e, subsByEntry.get(e.id) ?? []);
+    if (!c.matched) continue;
+    const d = days.get(e.date) ?? { seconds: 0, entries: [] };
+    d.seconds += c.seconds;
+    d.entries.push(e);
+    days.set(e.date, d);
+  }
+  return days;
+}
+
+/** Días seguidos con actividad hasta hoy (si hoy aún no hay nada, cuenta hasta ayer). */
+export function currentStreak(days: Set<string>, today: string): number {
+  const prev = (k: string) => {
+    const [y, m, d] = k.split('-').map(Number);
+    const dt = new Date(y, m - 1, d - 1);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  };
+  let day = days.has(today) ? today : prev(today);
+  let n = 0;
+  while (days.has(day)) {
+    n += 1;
+    day = prev(day);
+  }
+  return n;
 }

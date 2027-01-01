@@ -1,10 +1,11 @@
 'use client';
 
 import { formatDate, formatDuration, plural } from '@/domain/format';
-import { goalProgress, milestoneCount } from '@/domain/goals';
+import { formatAmount, goalProgress, metricTotals, milestoneCount } from '@/domain/goals';
 import { categoryColor } from '@/domain/hierarchy';
 import { goalPace } from '@/domain/plan';
 import type { Goal } from '@/domain/types';
+import { startOfWeek } from '@/domain/time';
 import { useStore } from '@/state/store';
 import { PacePill } from '../goals/GoalPlan';
 import { currentWeek } from '../goals/WeekPlan';
@@ -53,6 +54,10 @@ export function TargetsStrip() {
           const next = (g.milestones ?? []).filter((x) => !x.achievedAt).sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999'))[0];
           const ratio = g.type === 'result' ? (m.total ? m.done / m.total : 0) : (p.ratio ?? 0);
           const week = currentWeek(g, today, snapshot.settings.weekStartsOn);
+          const ws0 = startOfWeek(today, snapshot.settings.weekStartsOn);
+          const weekEntries = [...p.byDate].filter(([d]) => d >= ws0);
+          const weekDays = weekEntries.length;
+          const weekSecs = weekEntries.reduce((a, [, v]) => a + v.seconds, 0);
           const nextTask = week?.tasks.find((t) => !t.done);
           const fmt = (v: number) => (pace?.unit === 'seconds' ? formatDuration(v) : String(Math.ceil(v)));
           return (
@@ -62,7 +67,7 @@ export function TargetsStrip() {
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
                 {pace && <PacePill onTrack={pace.onTrack} />}
               </div>
-              <ProgressBar ratio={ratio} />
+              {g.type !== 'log' && <ProgressBar ratio={ratio} />}
               {week && (
                 <p className="truncate text-xs">
                   <span className="font-semibold tabular-nums">{week.tasks.filter((t) => t.done).length}/{week.tasks.length} tasks</span>
@@ -76,7 +81,9 @@ export function TargetsStrip() {
                     ? `Next: ${next.name}${next.targetDate ? ` · ${formatDate(next.targetDate, { day: 'numeric', month: 'short' })}` : ''}`
                     : m.total
                       ? `${m.done} / ${plural(m.total, 'milestone')}`
-                      : `${formatDuration(p.seconds)} · ${plural(p.count, 'session')}`}
+                      : g.type === 'log'
+                        ? [`This week ${plural(weekDays, 'day')}`, weekSecs ? formatDuration(weekSecs) : '', ...metricTotals(g, snapshot.entries, ws0).filter((t) => t.thisWeek).map((t) => `${formatAmount(t.thisWeek)} ${t.metric.unit}`)].filter(Boolean).join(' · ')
+                        : `${formatDuration(p.seconds)} · ${plural(p.count, 'session')}`}
               </p>
               <div className="flex gap-2">
                 <Button icon="plus" className="min-h-9 flex-1 px-3" onClick={() => ui.openEntryForm({ goalId: g.id, activityId: nextTask?.activityId ?? g.plan?.routine[0]?.activityId })}>

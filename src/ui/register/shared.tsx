@@ -3,27 +3,32 @@
 import { sortDayEntries } from '@/domain/entries';
 import { formatDuration, formatTime } from '@/domain/format';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
-import type { TimeEntry } from '@/domain/types';
+import { measuresText } from '@/domain/goals';
+import type { Goal, TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { Dot, Empty, cx } from '../primitives';
 import { useUI } from '../ui-context';
 
 /** Ficha compacta: 75 % nombre, 25 % duración. */
+/** Duración del registro, o sus cantidades si no tiene tiempo (p. ej. "25 pages"). */
+export const entryAmount = (e: TimeEntry, goals: Goal[]) => (e.durationSeconds || !e.measures ? formatDuration(e.durationSeconds) : measuresText(e, goals) || formatDuration(0));
+
 export function EntryChip({ entry }: { entry: TimeEntry }) {
-  const { lookup, subsByEntry } = useStore();
+  const { lookup, subsByEntry, snapshot } = useStore();
   const { openDetail } = useUI();
+  const amount = entryAmount(entry, snapshot.goals);
   const color = categoryColor(lookup, entry.categoryId);
   const label = entryLabel(entry, subsByEntry.get(entry.id) ?? [], lookup);
   return (
     <button
       type="button"
       onClick={() => openDetail(entry.id)}
-      title={`${label} · ${formatDuration(entry.durationSeconds)}`}
+      title={`${label} · ${amount}`}
       className="flex h-11 w-full min-w-0 items-center gap-1 rounded-lg px-2 text-left text-[13px] font-medium transition-[filter] hover:brightness-95"
       style={{ background: `color-mix(in srgb, ${color} 20%, rgb(var(--surface)))`, boxShadow: `inset 3px 0 0 ${color}` }}
     >
       <span className="min-w-0 flex-1 truncate pl-1">{label}</span>
-      <span className="max-w-[45%] shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted">{formatDuration(entry.durationSeconds)}</span>
+      <span className="max-w-[45%] shrink-0 truncate whitespace-nowrap text-right text-xs tabular-nums text-muted">{amount}</span>
     </button>
   );
 }
@@ -87,7 +92,7 @@ export function DayList({ entries }: { entries: TimeEntry[] }) {
                   <span className="block truncate text-xs text-muted">{subs.map((s) => lookup.subactivity.get(s.subactivityId)?.name).join(' · ')}</span>
                 )}
               </span>
-              <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{formatDuration(e.durationSeconds)}</span>
+              <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{entryAmount(e, snapshot.goals)}</span>
             </button>
           </li>
         );

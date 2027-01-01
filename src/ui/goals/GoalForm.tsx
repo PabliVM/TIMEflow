@@ -9,6 +9,7 @@ import type { Goal, GoalStatus, GoalType } from '@/domain/types';
 import { useStore, UserError } from '@/state/store';
 import { Button, Field, Input, Segmented, Select, Sheet, Textarea, cx } from '../primitives';
 import { useUI } from '../ui-context';
+import { MetricEditor } from './Metrics';
 import { MilestoneEditor } from './Milestones';
 
 export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClose: () => void; onSaved?: (id: string) => void }) {
@@ -33,11 +34,12 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
 
   const save = async () => {
     try {
-      if (g.type !== 'result' && !(Number(g.targetValue) > 0)) throw new UserError('Enter a target greater than 0.');
+      if ((g.type === 'time' || g.type === 'frequency') && !(Number(g.targetValue) > 0)) throw new UserError('Enter a target greater than 0.');
       if (g.targetDate && g.targetDate < g.startDate) throw new UserError('The target date is before the start date.');
       const completedAt = g.status === 'achieved' ? (g.completedAt ?? nowIso()) : undefined;
       const milestones = (g.milestones ?? []).map((m) => ({ ...m, name: m.name.trim() })).filter((m) => m.name);
-      await saveGoal({ ...g, completedAt, milestones, targetValue: g.type === 'result' ? undefined : g.targetValue }, links);
+      const metrics = (g.metrics ?? []).map((m) => ({ ...m, name: m.name.trim(), unit: m.unit.trim() || m.name.trim().toLowerCase() })).filter((m) => m.name);
+      await saveGoal({ ...g, completedAt, milestones, metrics, targetValue: g.type === 'time' || g.type === 'frequency' ? g.targetValue : undefined }, links);
       ui.toast('Goal saved');
       onSaved?.(g.id);
       onClose();
@@ -73,9 +75,10 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
         <Segmented<GoalType>
           value={g.type}
           onChange={(type) => set({ type, targetValue: type === 'time' ? 100 * 3600 : type === 'frequency' ? 50 : undefined })}
-          options={[{ value: 'time', label: 'Time' }, { value: 'frequency', label: 'Frequency' }, { value: 'result', label: 'Outcome' }]}
+          options={[{ value: 'time', label: 'Time' }, { value: 'frequency', label: 'Sessions' }, { value: 'result', label: 'Outcome' }, { value: 'log', label: 'Just track' }]}
         />
-        {g.type !== 'result' && (
+        {g.type === 'log' && <p className="-mt-2 text-xs text-muted">No target or minimum: just log what you do each day and see which days you worked on it.</p>}
+        {(g.type === 'time' || g.type === 'frequency') && (
           <Field label={targetUnit}>
             {(id) => (
               <Input id={id} type="number" min={1} inputMode="numeric" value={targetValue}
@@ -129,6 +132,7 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
             ))}
           </div>
         </div>
+        <MetricEditor value={g.metrics ?? []} onChange={(metrics) => set({ metrics })} />
         <MilestoneEditor value={g.milestones ?? []} onChange={(milestones) => set({ milestones })} />
         <label className="flex min-h-11 items-center gap-3 text-sm">
           <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--accent))]" checked={g.showTenThousand} onChange={(e) => set({ showTenThousand: e.target.checked })} />

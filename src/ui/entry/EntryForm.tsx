@@ -55,6 +55,10 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
     () => new Set(existing ? snapshot.goals.flatMap((g) => (g.milestones ?? []).filter((m) => m.entryId === existing.id).map((m) => m.id)) : []),
   );
   const [newHitos, setNewHitos] = useState<string[]>([]);
+  // Cantidades de las medidas del objetivo (texto del input por id de medida).
+  const [measures, setMeasures] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(existing?.measures ?? {}).map(([k, v]) => [k, String(v)])),
+  );
   const goal = goalId ? snapshot.goals.find((g) => g.id === goalId) : undefined;
   const hitoOptions = (goal?.milestones ?? []).filter((m) => !m.achievedAt || m.entryId === id);
   const toggleHito = (mid: string) =>
@@ -110,14 +114,22 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
 
   const save = async () => {
     if (busy) return;
+    const metricIds = new Set((goal?.metrics ?? []).map((m) => m.id));
+    const amounts = Object.fromEntries(
+      Object.entries(measures).filter(([k, v]) => metricIds.has(k) && v.trim() !== '' && Number(v) > 0).map(([k, v]) => [k, Number(v)]),
+    );
+    const hasAmounts = Object.keys(amounts).length > 0;
+    if (Object.entries(measures).some(([k, v]) => metricIds.has(k) && v.trim() !== '' && !(Number(v) >= 0))) {
+      return setErrors(['Amounts must be positive numbers.']);
+    }
     if (parsedDur === null) return setErrors(['Invalid duration: use H:MM (minutes 00–59).']);
     const typed = parsedDur;
     let durationSeconds = typed;
     let startAt: string | undefined;
     let endAt: string | undefined;
     const errs: string[] = [];
-    if (!typed && !start && !end && !lockedTimes) {
-      return setErrors(['Enter a duration or a start and end time.']);
+    if (!typed && !start && !end && !lockedTimes && !hasAmounts) {
+      return setErrors([goal?.metrics?.length ? 'Enter a duration, a time range or an amount.' : 'Enter a duration or a start and end time.']);
     }
     if (start || end || lockedTimes) {
       if (!range) errs.push('Enter different start and end times, or leave both empty.');
@@ -128,7 +140,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
         if (durationSeconds > range.seconds) errs.push('Duration can’t exceed the time between start and end.');
       }
     }
-    errs.push(...validateEntry({ categoryId: sel.categoryId, durationSeconds, subactivities: sel.subs }));
+    errs.push(...validateEntry({ categoryId: sel.categoryId, durationSeconds, subactivities: sel.subs, allowZeroDuration: hasAmounts }));
     if (errs.length) return setErrors(errs);
     const method: EntryMethod =
       existing && existing.method !== 'duration' && existing.method !== 'range' ? existing.method : startAt ? 'range' : 'duration';
@@ -144,6 +156,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
       durationSeconds,
       method,
       goalId: goalId || undefined,
+      measures: hasAmounts ? amounts : undefined,
       notes: notes.trim(),
       updatedAt: t,
     } as TimeEntry;
@@ -258,7 +271,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
           <div className="flex items-end gap-2">
             <Field label="Related goal" className="flex-1">
               {(fid) => (
-                <Select id={fid} value={goalId} onChange={(e) => { setGoalId(e.target.value); setHitos(new Set()); setNewHitos([]); }}>
+                <Select id={fid} value={goalId} onChange={(e) => { setGoalId(e.target.value); setHitos(new Set()); setNewHitos([]); setMeasures({}); }}>
                   <option value="">None</option>
                   {goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </Select>
@@ -266,6 +279,32 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
             </Field>
             <Button icon="plus" onClick={() => setGoalFormOpen(true)}>New goal</Button>
           </div>
+          {goal && (goal.metrics ?? []).length > 0 && (
+            <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">How much today</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(goal.metrics ?? []).map((m) => (
+                  <Field key={m.id} label={m.name}>
+                    {(fid) => (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id={fid}
+                          type="number"
+                          min={0}
+                          inputMode="decimal"
+                          placeholder="0"
+                          value={measures[m.id] ?? ''}
+                          onChange={(e) => setMeasures({ ...measures, [m.id]: e.target.value })}
+                        />
+                        <span className="shrink-0 text-xs text-muted">{m.unit}</span>
+                      </div>
+                    )}
+                  </Field>
+                ))}
+              </div>
+              <p className="text-xs text-muted">Time is optional when you log an amount.</p>
+            </div>
+          )}
           {goal && (
             <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted">Milestones achieved this session</span>

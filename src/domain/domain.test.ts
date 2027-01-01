@@ -192,3 +192,26 @@ test('frase del día: estable en el día y cambia con offset', async () => {
   assert.notEqual(quoteOfDay('2026-12-10'), quoteOfDay('2026-12-11'));
   assert.ok(QUOTES.includes(quoteOfDay('2020-01-01')));
 });
+
+test('daily log: días, racha, totales de medidas y registros sin tiempo', async () => {
+  const { goalDays, currentStreak, metricTotals, measuresText } = await import('./goals');
+  const g: Goal = {
+    id: 'g', name: 'Read', description: '', type: 'log', startDate: '2026-12-01', status: 'in_progress', archived: false, showTenThousand: false,
+    createdAt: T, updatedAt: T, metrics: [{ id: 'p', name: 'Pages read', unit: 'pages', target: 100 }],
+  };
+  const es = [
+    entry({ id: 'a', date: '2026-12-28', durationSeconds: 1800, goalId: 'g', measures: { p: 20 } }),
+    entry({ id: 'b', date: '2026-12-29', durationSeconds: 0, goalId: 'g', measures: { p: 15 } }),
+    entry({ id: 'c', date: '2026-12-31', durationSeconds: 900, goalId: 'g' }),
+    entry({ id: 'x', date: '2026-12-31', durationSeconds: 900 }),
+  ];
+  const days = goalDays(g, [], es, new Map());
+  assert.deepEqual([...days.keys()].sort(), ['2026-12-28', '2026-12-29', '2026-12-31']);
+  assert.equal(days.get('2026-12-31')!.seconds, 900);
+  assert.equal(currentStreak(new Set(days.keys()), '2026-12-31'), 1);
+  assert.equal(currentStreak(new Set(days.keys()), '2026-12-30'), 2);
+  assert.deepEqual(metricTotals(g, es, '2026-12-29').map((t) => [t.total, t.thisWeek]), [[35, 15]]);
+  assert.equal(measuresText(es[1], [g]), '15 pages');
+  assert.equal(validateEntry({ categoryId: 'c', durationSeconds: 0, subactivities: [] }).length, 1);
+  assert.equal(validateEntry({ categoryId: 'c', durationSeconds: 0, subactivities: [], allowZeroDuration: true }).length, 0);
+});
