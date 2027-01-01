@@ -13,9 +13,10 @@ const PRESETS: Omit<GoalMetric, 'id'>[] = [
 ];
 
 /** Medidas propias del objetivo además del tiempo (p. ej. páginas leídas), con meta opcional. */
-export function MetricEditor({ value, onChange }: { value: GoalMetric[]; onChange: (v: GoalMetric[]) => void }) {
+export function MetricEditor({ value, onChange, exclude = [] }: { value: GoalMetric[]; onChange: (v: GoalMetric[]) => void; exclude?: string[] }) {
   const patch = (id: string, p: Partial<GoalMetric>) => onChange(value.map((m) => (m.id === id ? { ...m, ...p } : m)));
-  const unused = PRESETS.filter((p) => !value.some((m) => m.name.trim().toLowerCase() === p.name.toLowerCase()));
+  const taken = new Set([...value.map((m) => m.name), ...exclude].map((n) => n.trim().toLowerCase()));
+  const unused = PRESETS.filter((p) => !taken.has(p.name.toLowerCase()));
   return (
     <div className="flex flex-col gap-2">
       <span className="text-xs font-semibold uppercase tracking-wide text-muted">What else do you track? · optional</span>

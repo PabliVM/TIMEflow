@@ -106,7 +106,7 @@ export interface MetricTotal {
 
 /** Totales de las medidas propias del objetivo (solo registros vinculados a él). */
 export function metricTotals(goal: Goal, entries: TimeEntry[], weekStart: string): MetricTotal[] {
-  return (goal.metrics ?? []).map((metric) => {
+  return goalMetrics(goal).map((metric) => {
     let total = 0;
     let thisWeek = 0;
     for (const e of entries) {
@@ -124,7 +124,7 @@ export function metricTotals(goal: Goal, entries: TimeEntry[], weekStart: string
 export function measuresText(entry: TimeEntry, goals: Goal[]): string {
   if (!entry.measures || !entry.goalId) return '';
   const goal = goals.find((g) => g.id === entry.goalId);
-  return (goal?.metrics ?? [])
+  return (goal ? goalMetrics(goal) : [])
     .filter((m) => entry.measures![m.id])
     .map((m) => `${formatAmount(entry.measures![m.id])} ${m.unit}`)
     .join(' · ');
@@ -165,4 +165,24 @@ export function currentStreak(days: Set<string>, today: string): number {
     day = prev(day);
   }
   return n;
+}
+
+const metricKey = (m: GoalMetric) => m.name.trim().toLocaleLowerCase('en');
+
+/** Medidas del objetivo sin duplicados por nombre (la principal primero y gana). */
+export function goalMetrics(goal: Goal): GoalMetric[] {
+  const list = goal.metrics ?? [];
+  const ordered = [...list.filter((m) => m.id === goal.primaryMetricId), ...list.filter((m) => m.id !== goal.primaryMetricId)];
+  const seen = new Set<string>();
+  return ordered.filter((m) => {
+    const k = metricKey(m);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** Total histórico de una medida en el objetivo (p. ej. páginas leídas hasta hoy). */
+export function metricTotal(goal: Goal, entries: TimeEntry[], metricId: string): number {
+  return entries.reduce((a, e) => a + (e.goalId === goal.id ? (e.measures?.[metricId] ?? 0) : 0), 0);
 }

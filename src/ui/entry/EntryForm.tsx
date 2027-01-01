@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { computeRange, validateEntry } from '@/domain/entries';
 import { formatDuration, maskClockInput, parseClockInput, toClockInput } from '@/domain/format';
+import { goalMetrics } from '@/domain/goals';
 import { uuid } from '@/domain/ids';
 import { localTimeZone, nowIso, timeOfDay, todayKey } from '@/domain/time';
 import type { EntryMethod, TimeEntry } from '@/domain/types';
@@ -283,7 +284,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
             <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted">How much today</span>
               <div className="grid grid-cols-2 gap-2">
-                {(goal.metrics ?? []).map((m) => (
+                {goalMetrics(goal).map((m) => (
                   <Field key={m.id} label={m.name}>
                     {(fid) => (
                       <div className="flex items-center gap-2">

@@ -1,7 +1,7 @@
 'use client';
 
 import { formatDate, formatDuration, plural } from '@/domain/format';
-import { formatAmount, goalProgress, metricTotals, milestoneCount } from '@/domain/goals';
+import { formatAmount, goalProgress, metricTotals, milestoneCount, primaryMetric } from '@/domain/goals';
 import { categoryColor } from '@/domain/hierarchy';
 import { formatPaceValue, goalPace } from '@/domain/plan';
 import type { Goal } from '@/domain/types';
@@ -80,7 +80,9 @@ export function TargetsStrip() {
                     ? `Next: ${next.name}${next.targetDate ? ` · ${formatDate(next.targetDate, { day: 'numeric', month: 'short' })}` : ''}`
                     : m.total
                       ? `${m.done} / ${plural(m.total, 'milestone')}`
-                      : g.type === 'log'
+                      : g.type === 'amount'
+                        ? `${formatAmount(p.amount)} / ${formatAmount(g.targetValue ?? 0)} ${primaryMetric(g)?.unit ?? ''} · ${formatAmount(Math.max(0, (g.targetValue ?? 0) - p.amount))} left`
+                        : g.type === 'log'
                         ? [`This week ${plural(weekDays, 'day')}`, weekSecs ? formatDuration(weekSecs) : '', ...metricTotals(g, snapshot.entries, ws0).filter((t) => t.thisWeek).map((t) => `${formatAmount(t.thisWeek)} ${t.metric.unit}`)].filter(Boolean).join(' · ')
                         : `${formatDuration(p.seconds)} · ${plural(p.count, 'session')}`}
               </p>

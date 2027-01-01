@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { validateEntry } from '@/domain/entries';
 import { formatDuration, maskClockInput, parseClockInput } from '@/domain/format';
 import { bySort } from '@/domain/hierarchy';
+import { formatAmount, goalMetrics, metricTotal } from '@/domain/goals';
 import { uuid } from '@/domain/ids';
 import { localTimeZone, nowIso, todayKey } from '@/domain/time';
 import type { Goal, TimeEntry } from '@/domain/types';
 import { useStore } from '@/state/store';
+import { readLocal, writeLocal } from '../hooks';
 import { Icon } from '../icons';
 import { Button, Field, Input, Sheet, Textarea, cx } from '../primitives';
 import { useUI } from '../ui-context';
@@ -53,7 +55,21 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const metrics = goal.metrics ?? [];
+  const metrics = goalMetrics(goal);
+  // Páginas: cantidad leída o "hasta la página N" (se calcula la diferencia con lo registrado).
+  const [upto, setUpto] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(metrics.map((m) => [m.id, readLocal(`timeflow.upto.${goal.id}.${m.id}`) === '1'])),
+  );
+  const isPages = (unit: string) => /page|p[aá]g/i.test(unit);
+  const prevTotal = (id: string) => metricTotal(goal, snapshot.entries, id);
+  /** Valor final (cantidad) de una medida según el modo. */
+  const amountOf = (id: string): number | null => {
+    const raw = amounts[id]?.trim();
+    if (!raw) return 0;
+    const n = Number(raw);
+    if (!(n >= 0)) return null;
+    return upto[id] ? n - prevTotal(id) : n;
+  };
   const pending = (goal.milestones ?? []).filter((m) => !m.achievedAt);
   const parsed = parseClockInput(dur);
   const close = () => ui.openQuickLog(null);
@@ -64,9 +80,14 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
   const save = async () => {
     if (busy) return;
     if (parsed === null) return setErrors(['Invalid duration: use H:MM (minutes 00–59).']);
-    const measures = Object.fromEntries(
-      Object.entries(amounts).filter(([, v]) => v.trim() !== '' && Number(v) > 0).map(([k, v]) => [k, Number(v)]),
-    );
+    const bad = metrics.find((m) => {
+      const v = amountOf(m.id);
+      return v === null || (upto[m.id] && amounts[m.id]?.trim() && v <= 0);
+    });
+    if (bad) {
+      return setErrors([upto[bad.id] ? `You were already on page ${prevTotal(bad.id)}. Enter a later page.` : 'Amounts must be positive numbers.']);
+    }
+    const measures = Object.fromEntries(metrics.map((m) => [m.id, amountOf(m.id) ?? 0]).filter(([, v]) => (v as number) > 0));
     const hasAmounts = Object.keys(measures).length > 0;
     if (!parsed && !hasAmounts) return setErrors([metrics.length ? 'Enter how long, or how much you did.' : 'Enter how long you spent.']);
     const errs = validateEntry({ categoryId, durationSeconds: parsed, subactivities: [], allowZeroDuration: hasAmounts });
@@ -165,25 +186,57 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
 
         {metrics.length > 0 && (
           <div className="grid grid-cols-2 gap-3">
-            {metrics.map((m) => (
-              <Field key={m.id} label={m.name}>
-                {(id) => (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id={id}
-                      type="number"
-                      min={0}
-                      inputMode="decimal"
-                      placeholder="0"
-                      className="text-center font-mono text-xl tabular-nums sm:text-xl"
-                      value={amounts[m.id] ?? ''}
-                      onChange={(e) => setAmounts({ ...amounts, [m.id]: e.target.value })}
-                    />
-                    <span className="shrink-0 text-xs text-muted">{m.unit}</span>
-                  </div>
-                )}
-              </Field>
-            ))}
+            {metrics.map((m) => {
+              const pages = isPages(m.unit);
+              const delta = amountOf(m.id);
+              return (
+                <div key={m.id} className={cx('flex flex-col gap-1.5', pages && 'col-span-2')}>
+                  {pages && (
+                    <div role="radiogroup" aria-label={`${m.name} mode`} className="grid grid-cols-2 gap-1 rounded-xl bg-surface2 p-1">
+                      {[false, true].map((u) => (
+                        <button
+                          key={String(u)}
+                          type="button"
+                          role="radio"
+                          aria-checked={!!upto[m.id] === u}
+                          onClick={() => {
+                            setUpto({ ...upto, [m.id]: u });
+                            setAmounts({ ...amounts, [m.id]: '' });
+                            writeLocal(`timeflow.upto.${goal.id}.${m.id}`, u ? '1' : '0');
+                          }}
+                          className={cx('min-h-9 rounded-lg text-xs font-semibold', !!upto[m.id] === u ? 'bg-surface text-fg shadow-sm' : 'text-muted')}
+                        >
+                          {u ? 'Up to page' : m.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <Field label={upto[m.id] ? 'I’m now on page' : m.name}>
+                    {(id) => (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id={id}
+                          type="number"
+                          min={0}
+                          inputMode="decimal"
+                          placeholder={upto[m.id] ? String(prevTotal(m.id)) : '0'}
+                          className="max-w-[10rem] text-center font-mono text-xl tabular-nums sm:text-xl"
+                          value={amounts[m.id] ?? ''}
+                          onChange={(e) => setAmounts({ ...amounts, [m.id]: e.target.value })}
+                        />
+                        <span className="shrink-0 text-xs text-muted">{upto[m.id] ? '' : m.unit}</span>
+                      </div>
+                    )}
+                  </Field>
+                  {upto[m.id] && (
+                    <p className="text-xs text-muted">
+                      You were on page {formatAmount(prevTotal(m.id))}
+                      {delta && delta > 0 ? <strong className="text-fg"> → +{formatAmount(delta)} {m.unit}</strong> : ''}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 

@@ -52,7 +52,7 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
       if (g.type === 'amount') {
         primaryMetricId = primaryMetricId ?? uuid();
         const main = { id: primaryMetricId, name: amountMetric.name.trim(), unit: amountMetric.unit.trim() || amountMetric.name.trim().toLowerCase(), target: g.targetValue };
-        metrics = [main, ...metrics.filter((m) => m.id !== primaryMetricId)];
+        metrics = [main, ...metrics.filter((m) => m.id !== primaryMetricId && m.name.toLowerCase() !== main.name.toLowerCase())];
       }
       const numeric = g.type === 'time' || g.type === 'frequency' || g.type === 'amount';
       await saveGoal({ ...g, completedAt, milestones, metrics, primaryMetricId, targetValue: numeric ? g.targetValue : undefined }, links);
@@ -207,6 +207,7 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
         </div>
         <MetricEditor
           value={otherMetrics}
+          exclude={g.type === 'amount' ? [amountMetric.name] : []}
           onChange={(others) => set({ metrics: g.type === 'amount' && primary ? [primary, ...others] : others })}
         />
         <MilestoneEditor value={g.milestones ?? []} onChange={(milestones) => set({ milestones })} />

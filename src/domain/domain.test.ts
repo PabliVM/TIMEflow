@@ -246,3 +246,14 @@ test('vincular una categoría entera cuenta sus registros aunque no tenga activi
   assert.deepEqual(goalContribution(g, links, entry({ categoryId: 'lect', durationSeconds: 1200 }), []), { matched: true, seconds: 1200 });
   assert.equal(goalContribution(g, links, entry({ categoryId: 'otra' }), []).matched, false);
 });
+
+test('medidas sin duplicados y total histórico', async () => {
+  const { goalMetrics, metricTotal } = await import('./goals');
+  const g: Goal = {
+    id: 'g', name: 'Book', description: '', type: 'amount', targetValue: 600, startDate: '2026-01-01', status: 'in_progress', archived: false, showTenThousand: false, createdAt: T, updatedAt: T,
+    primaryMetricId: 'p', metrics: [{ id: 'x', name: 'Pages read', unit: 'pages' }, { id: 'p', name: 'Pages read', unit: 'pages' }, { id: 'w', name: 'Words', unit: 'words' }],
+  };
+  assert.deepEqual(goalMetrics(g).map((m) => m.id), ['p', 'w']);
+  const es = [entry({ id: 'a', goalId: 'g', measures: { p: 20 } }), entry({ id: 'b', goalId: 'g', measures: { p: 30 } }), entry({ id: 'c', measures: { p: 99 } })];
+  assert.equal(metricTotal(g, es, 'p'), 50);
+});
