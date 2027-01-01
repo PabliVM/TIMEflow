@@ -150,7 +150,7 @@ function Shell() {
         </nav>
       </div>
 
-      {ui.goalFormOpen && <GoalForm onClose={() => ui.setGoalFormOpen(false)} />}
+      {ui.goalFormOpen && <GoalForm initialType={ui.goalFormOpen === 'log' ? 'log' : undefined} onClose={() => ui.setGoalFormOpen(false)} />}
       <QuickLog />
       <EntryForm />
       <SleepForm />

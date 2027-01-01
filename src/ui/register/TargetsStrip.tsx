@@ -21,13 +21,26 @@ const goTargets = () => {
 
 const byDeadline = (a: Goal, b: Goal) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999') || a.createdAt.localeCompare(b.createdAt);
 
-/** Seguimiento de objetivos en la pantalla principal: solo los trabajados en el periodo visible. */
-export function TargetsStrip({ from, to, label, logDate, period }: { from: string; to: string; label: string; logDate: string; period: 'day' | 'week' | 'month' }) {
+type StripProps = { from: string; to: string; label: string; logDate: string; period: 'day' | 'week' | 'month' };
+
+/** Pantalla principal: objetivos con meta y, debajo, los Just track. */
+export function TargetsStrip(props: StripProps) {
+  return (
+    <>
+      <GoalSection {...props} kind="targets" />
+      <GoalSection {...props} kind="tracks" />
+    </>
+  );
+}
+
+/** Sección de objetivos: solo los trabajados en el periodo visible; el + despliega todos los activos. */
+function GoalSection({ from, to, label, logDate, period, kind }: StripProps & { kind: 'targets' | 'tracks' }) {
   const { snapshot, subsByEntry, lookup } = useStore();
   const ui = useUI();
   const today = useToday();
   const [picker, setPicker] = useState(false);
-  const active = snapshot.goals.filter((g) => !g.archived && g.status !== 'achieved').sort(byDeadline);
+  const isTracks = kind === 'tracks';
+  const active = snapshot.goals.filter((g) => !g.archived && g.status !== 'achieved' && (g.type === 'log') === isTracks).sort(byDeadline);
   const goals = active.filter((g) => {
     const links = snapshot.goalLinks.filter((l) => l.goalId === g.id);
     return [...goalProgress(g, links, snapshot.entries, subsByEntry).byDate.keys()].some((d) => d >= from && d <= to);
@@ -37,29 +50,29 @@ export function TargetsStrip({ from, to, label, logDate, period }: { from: strin
   if (!active.length)
     return (
       <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pl-4 text-sm">
-        <Icon name="target" size={18} className="shrink-0 text-accent" />
-        <span className="min-w-0 flex-1">Set a target and get a plan to reach it.</span>
-        <Button onClick={goTargets}>Set a goal</Button>
+        <Icon name={isTracks ? 'check' : 'target'} size={18} className="shrink-0 text-accent" />
+        <span className="min-w-0 flex-1">{isTracks ? 'Count things with no target: gym, runs, a pose…' : 'Set a target and get a plan to reach it.'}</span>
+        {isTracks ? <Button onClick={() => ui.setGoalFormOpen('log')}>New track</Button> : <Button onClick={goTargets}>Set a goal</Button>}
       </div>
     );
 
   return (
     <section className="rounded-2xl border border-line bg-surface p-3">
       <header className="flex items-center gap-2 px-1 pb-2">
-        <Icon name="target" size={18} className="text-accent" />
-        <h2 className="flex-1 font-display text-base font-semibold">Targets</h2>
+        <Icon name={isTracks ? 'check' : 'target'} size={18} className="text-accent" />
+        <h2 className="flex-1 font-display text-base font-semibold">{isTracks ? 'Just track' : 'Targets'}</h2>
         <button
           type="button"
           aria-expanded={picker}
+          aria-label={isTracks ? 'Log a track' : 'Log for a target'}
           onClick={() => setPicker(!picker)}
-          className="flex min-h-9 items-center gap-1 rounded-lg bg-accent/10 px-3 text-sm font-semibold text-accent"
+          className="grid h-10 w-10 place-items-center rounded-full bg-accent text-accentfg shadow-sm"
         >
-          <Icon name="plus" size={14} /> Log
-          <Icon name="down" size={14} className={cx('transition-transform', picker && 'rotate-180')} />
+          <Icon name="plus" size={20} className={cx('transition-transform', picker && 'rotate-45')} />
         </button>
       </header>
       {picker && (
-        <ul aria-label="Your targets" className="mb-2 flex flex-col gap-1 rounded-xl bg-surface2 p-1">
+        <ul aria-label={isTracks ? 'Your tracks' : 'Your targets'} className="mb-2 flex flex-col gap-1 rounded-xl bg-surface2 p-1">
           {active.map((g) => (
             <li key={g.id}>
               <button
@@ -79,13 +92,21 @@ export function TargetsStrip({ from, to, label, logDate, period }: { from: strin
             </li>
           ))}
           <li>
-            <button type="button" onClick={goTargets} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-accent">
-              All targets →
+            <button
+              type="button"
+              onClick={() => {
+                setPicker(false);
+                if (isTracks) ui.setGoalFormOpen('log');
+                else goTargets();
+              }}
+              className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-accent"
+            >
+              {isTracks ? '+ New track' : 'All targets →'}
             </button>
           </li>
         </ul>
       )}
-      {!goals.length && !picker && <p className="px-1 text-xs text-muted">Nothing logged for your targets {label}. Tap Log to add.</p>}
+      {!goals.length && !picker && <p className="px-1 text-xs text-muted">Nothing logged {label}. Tap + to add.</p>}
       <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
         {goals.map((g) => {
           const links = snapshot.goalLinks.filter((l) => l.goalId === g.id);

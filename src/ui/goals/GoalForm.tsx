@@ -12,7 +12,7 @@ import { useUI } from '../ui-context';
 import { MetricEditor } from './Metrics';
 import { MilestoneEditor } from './Milestones';
 
-export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClose: () => void; onSaved?: (id: string) => void }) {
+export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: string; onClose: () => void; onSaved?: (id: string) => void; initialType?: 'log' }) {
   const { snapshot, saveGoal, setGoalParent } = useStore();
   const [parentId, setParentId] = useState(() => (goalId ? (snapshot.goalLinks.find((l) => l.childGoalId === goalId)?.goalId ?? '') : ''));
   const ui = useUI();
@@ -20,7 +20,7 @@ export function GoalForm({ goalId, onClose, onSaved }: { goalId?: string; onClos
   const [g, setG] = useState<Goal>(
     () =>
       (existing && { ...existing, logCategoryId: existing.logCategoryId ?? existing.categoryId }) ?? {
-        id: uuid(), name: '', description: '', type: 'time', targetValue: 100 * 3600, startDate: todayKey(), status: 'in_progress',
+        id: uuid(), name: '', description: '', type: initialType ?? 'time', targetValue: initialType ? undefined : 100 * 3600, startDate: todayKey(), status: 'in_progress',
         archived: false, showTenThousand: false, createdAt: nowIso(), updatedAt: nowIso(),
       },
   );

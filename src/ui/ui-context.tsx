@@ -36,11 +36,12 @@ interface UIValue {
   detailId: string | null;
   timerOpen: boolean;
   openEntryForm(r?: EntryFormRequest): void;
-  goalFormOpen: boolean;
+  /** true, o 'log' para crear directamente un Just track. */
+  goalFormOpen: boolean | 'log';
   /** Registro rápido ligado a un objetivo. */
   quickLog: QuickLogRequest | null;
   openQuickLog(r: QuickLogRequest | null): void;
-  setGoalFormOpen(v: boolean): void;
+  setGoalFormOpen(v: boolean | 'log'): void;
   openSleepForm(entryId?: string): void;
   openDetail(id: string): void;
   setTimerOpen(v: boolean): void;
@@ -59,7 +60,7 @@ export function useUI() {
 
 export function UIProvider({ children }: { children: ReactNode }) {
   const [entryForm, setEntryForm] = useState<EntryFormRequest | null>(null);
-  const [goalFormOpen, setGoalFormOpen] = useState(false);
+  const [goalFormOpen, setGoalFormOpen] = useState<boolean | 'log'>(false);
   const [quickLog, setQuickLog] = useState<QuickLogRequest | null>(null);
   const [sleepForm, setSleepForm] = useState<{ entryId?: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
