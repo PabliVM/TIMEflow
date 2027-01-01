@@ -130,7 +130,17 @@ function Shell() {
       {/* Móvil: FAB + navegación inferior */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 lg:hidden">
         <div className="pointer-events-auto flex flex-col gap-2 px-3 pb-2" style={{ paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))', paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))' }}>
-          {(mod === 'registro' || mod === 'objetivos') && <NewMenu variant="fab" />}
+          {mod === 'registro' && <NewMenu variant="fab" />}
+          {mod === 'objetivos' && (
+            <button
+              type="button"
+              aria-label="New target"
+              onClick={() => ui.setGoalFormOpen(true)}
+              className="ml-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accentfg shadow-lg shadow-accent/30"
+            >
+              <Icon name="plus" size={26} />
+            </button>
+          )}
         </div>
         <nav
           className="pointer-events-auto grid grid-cols-4 border-t border-line bg-surface/95 backdrop-blur"

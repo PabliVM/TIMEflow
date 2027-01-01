@@ -11,6 +11,8 @@ import { useStore } from '@/state/store';
 import { Button, Field, Input, Sheet, Textarea, cx } from '../primitives';
 import { Icon } from '../icons';
 import { COUNT_PRESETS } from './Metrics';
+import { GoalForm } from './GoalForm';
+import type { GoalPrefill } from './GoalForm';
 import { useUI } from '../ui-context';
 
 /**
@@ -53,6 +55,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   };
   const [notes, setNotes] = useState('');
   const [targetId, setTargetId] = useState('');
+  const [goalFor, setGoalFor] = useState<GoalPrefill | null>(null);
   const targets = snapshot.goals.filter((g) => g.type !== 'log' && !g.archived && g.status !== 'achieved');
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -113,6 +116,11 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         updatedAt: t,
       };
       await store.saveEntry(entry, subactivityId ? [{ subactivityId }] : []);
+      if (targetId === '__new') {
+        ui.toast('Logged · now set up your target');
+        setGoalFor({ name, logCategoryId: categoryId, logActivityId: activityId || undefined, trackId: track.id });
+        return;
+      }
       if (targetId) await store.setGoalParent(track.id, targetId);
       ui.toast('Logged');
       onClose();
@@ -122,6 +130,8 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   };
+
+  if (goalFor) return <GoalForm prefill={goalFor} onClose={onClose} />;
 
   return (
     <Sheet
@@ -211,10 +221,15 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
                 <select id={id} value={targetId} onChange={(e) => setTargetId(e.target.value)} className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm">
                   <option value="">None</option>
                   {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  <option value="__new">+ New target…</option>
                 </select>
               )}
             </Field>
-            <p className="text-xs text-muted">Want a target for it? Create it in the Targets tab and include this track: everything you logged before counts.</p>
+            <p className="text-xs text-muted">
+              {targetId === '__new'
+                ? 'After Done, you’ll set up the new target. This track (and everything logged in it before) counts toward it.'
+                : 'Pick a target, or “+ New target…” to create one now.'}
+            </p>
           </div>
         </details>
         <details className="group rounded-xl border border-line">

@@ -14,7 +14,10 @@ import { KpiEditor } from './Kpis';
 import { MetricEditor } from './Metrics';
 import { MilestoneEditor } from './Milestones';
 
-export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: string; onClose: () => void; onSaved?: (id: string) => void; initialType?: 'log' }) {
+/** Datos para empezar un objetivo desde un track (nombre, dónde se registra y el propio track incluido). */
+export interface GoalPrefill { name?: string; logCategoryId?: string; logActivityId?: string; trackId?: string }
+
+export function GoalForm({ goalId, onClose, onSaved, initialType, prefill }: { goalId?: string; onClose: () => void; onSaved?: (id: string) => void; initialType?: 'log'; prefill?: GoalPrefill }) {
   const { snapshot, saveGoal, setGoalParent } = useStore();
   const [parentId, setParentId] = useState(() => (goalId ? (snapshot.goalLinks.find((l) => l.childGoalId === goalId)?.goalId ?? '') : ''));
   const ui = useUI();
@@ -22,12 +25,15 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
   const [g, setG] = useState<Goal>(
     () =>
       (existing && { ...existing, logCategoryId: existing.logCategoryId ?? existing.categoryId }) ?? {
-        id: uuid(), name: '', description: '', type: initialType ?? 'time', targetValue: initialType ? undefined : 100 * 3600, startDate: todayKey(), status: 'in_progress',
+        id: uuid(), description: '', type: initialType ?? 'time', targetValue: initialType ? undefined : 100 * 3600, startDate: todayKey(), status: 'in_progress',
         archived: false, showTenThousand: false, createdAt: nowIso(), updatedAt: nowIso(),
+        name: prefill?.name ?? '', logCategoryId: prefill?.logCategoryId, logActivityId: prefill?.logActivityId,
       },
   );
   const [links, setLinks] = useState<{ categoryId?: string; activityId?: string; subactivityId?: string; childGoalId?: string }[]>(() =>
-    snapshot.goalLinks.filter((l) => l.goalId === goalId).map(({ categoryId, activityId, subactivityId, childGoalId }) => ({ categoryId, activityId, subactivityId, childGoalId })),
+    prefill?.trackId
+      ? [{ childGoalId: prefill.trackId }]
+      : snapshot.goalLinks.filter((l) => l.goalId === goalId).map(({ categoryId, activityId, subactivityId, childGoalId }) => ({ categoryId, activityId, subactivityId, childGoalId })),
   );
   const [error, setError] = useState('');
   const set = (p: Partial<Goal>) => setG((x) => ({ ...x, ...p }));
@@ -231,7 +237,7 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
           )}
         </Field>
         {g.type !== 'log' && (
-          <details className="group rounded-xl border border-line">
+          <details open={!!prefill?.trackId || undefined} className="group rounded-xl border border-line">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold">
               <span className="flex-1">Also count other time · optional</span>
               <Icon name="down" size={16} className="text-muted transition-transform group-open:rotate-180" />
