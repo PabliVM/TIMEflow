@@ -6,9 +6,10 @@ import { formatDate, formatDayLong, formatDuration, formatPercent, plural } from
 import { formatAmount, GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, milestoneCount, primaryMetric, TEN_THOUSAND_HOURS, childGoalsOf, parentGoalOf } from '@/domain/goals';
 import type { GoalProgress } from '@/domain/goals';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
+import type { Lookup } from '@/domain/hierarchy';
 import { uuid } from '@/domain/ids';
 import { diffDays, nowIso } from '@/domain/time';
-import type { Goal, GoalStatus } from '@/domain/types';
+import type { Goal, GoalLink, GoalStatus } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { useToday } from '../hooks';
 import { Button, Card, Empty, ProgressBar, Segmented, Sheet, cx } from '../primitives';
@@ -37,6 +38,17 @@ const STATUS_CLS: Record<GoalStatus, string> = {
   in_progress: 'bg-accent/10 text-accent',
   achieved: 'bg-accent text-accentfg',
 };
+
+/** Con qué está relacionado el objetivo: "Categoría › Actividad" (+ actividades vinculadas). */
+function goalWhere(g: Goal, links: GoalLink[], lookup: Lookup): { text: string; categoryId?: string } {
+  const catId = g.logCategoryId ?? g.categoryId;
+  const main = [catId && lookup.category.get(catId)?.name, g.logActivityId && lookup.activity.get(g.logActivityId)?.name].filter(Boolean).join(' › ');
+  const extra = links
+    .filter((l) => l.goalId === g.id)
+    .map((l) => (l.subactivityId && lookup.subactivity.get(l.subactivityId)?.name) || (l.activityId && lookup.activity.get(l.activityId)?.name) || (l.categoryId && lookup.category.get(l.categoryId)?.name) || '')
+    .filter((n) => n && !main.includes(n));
+  return { text: [main, ...new Set(extra)].filter(Boolean).join(' · '), categoryId: catId };
+}
 
 export function StatusPill({ status }: { status: GoalStatus }) {
   return <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS_CLS[status])}>{GOAL_STATUS_LABEL[status]}</span>;
@@ -81,7 +93,7 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
           <StatusPill status={goal.status} />
           <span>{GOAL_TYPE_LABEL[goal.type]}</span>
-          {goal.categoryId && <span>· {lookup.category.get(goal.categoryId)?.name}</span>}
+          {goalWhere(goal, snapshot.goalLinks, lookup).text && <span className="font-semibold text-fg">· {goalWhere(goal, snapshot.goalLinks, lookup).text}</span>}
           <span>· since {formatDate(goal.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
           {parent && <span className="font-semibold text-accent">· part of {parent.name}</span>}
         </div>
@@ -242,8 +254,15 @@ export function GoalList({ filter = 'active', showNew = true }: { filter?: GoalF
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-display font-semibold">{g.name}</span>
                     <span className="flex items-center gap-1.5 text-xs text-muted">
-                      {g.categoryId && <span className="h-2 w-2 rounded-full" style={{ background: categoryColor(lookup, g.categoryId) }} />}
-                      {g.categoryId ? lookup.category.get(g.categoryId)?.name : GOAL_TYPE_LABEL[g.type]}
+                      {(() => {
+                        const w = goalWhere(g, snapshot.goalLinks, lookup);
+                        return (
+                          <>
+                            {w.categoryId && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: categoryColor(lookup, w.categoryId) }} />}
+                            <span className="truncate">{w.text || GOAL_TYPE_LABEL[g.type]}</span>
+                          </>
+                        );
+                      })()}
                       {g.targetDate && ` · until ${formatDate(g.targetDate, { day: 'numeric', month: 'short' })}`}
                       {g.archived && ' · archived'}
                     </span>
