@@ -10,7 +10,7 @@ import { IconButton } from '../primitives';
 export function QuoteCard({ compact }: { compact?: boolean }) {
   const today = useToday();
   const [offset, setOffset] = useState(0);
-  // Letra lo más grande posible (hasta 1.9rem) que quepa en 2 líneas.
+  // Hueco fijo (2 líneas a 1.9rem): la letra se encoge para que quepa; el hueco nunca cambia.
   const ref = useRef<HTMLQuoteElement>(null);
   const [size, setSize] = useState(1.9);
   const text = quoteOfDay(today, offset);
@@ -20,7 +20,8 @@ export function QuoteCard({ compact }: { compact?: boolean }) {
     const fit = () => {
       let s = 1.9;
       el.style.fontSize = `${s}rem`;
-      while (s > 0.95 && el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 2 + 2) {
+      const box = el.parentElement!.clientHeight;
+      while (s > 0.8 && el.getBoundingClientRect().height > box + 1) {
         s = Math.round((s - 0.05) * 100) / 100;
         el.style.fontSize = `${s}rem`;
       }
@@ -34,9 +35,11 @@ export function QuoteCard({ compact }: { compact?: boolean }) {
   if (compact)
     return (
       <figure className="relative rounded-3xl border border-line bg-surface/80 px-4 pb-7 pt-4 backdrop-blur md:px-8">
-        <blockquote ref={ref} className="font-display font-semibold leading-tight tracking-tight text-fg" style={{ fontSize: `${size}rem` }}>
-          “{quoteOfDay(today, offset)}”
-        </blockquote>
+        <div className="flex h-[4.75rem] items-center overflow-hidden">
+          <blockquote ref={ref} className="font-display font-semibold leading-tight tracking-tight text-fg" style={{ fontSize: `${size}rem` }}>
+            “{quoteOfDay(today, offset)}”
+          </blockquote>
+        </div>
         <button
           type="button"
           aria-label="Show another line"

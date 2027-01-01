@@ -80,6 +80,12 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
   const [end, setEnd] = useState('');
   const range = start && end ? computeRange(date, start, end) : null;
   const close = () => ui.openQuickLog(null);
+  // Tracks activos (el más usado recientemente primero) para cambiar de track sin salir.
+  const lastUse = new Map<string, string>();
+  for (const e of snapshot.entries) if (e.goalId && (lastUse.get(e.goalId) ?? '') < e.date) lastUse.set(e.goalId, e.date);
+  const tracks = snapshot.goals
+    .filter((g) => g.type === 'log' && !g.archived && g.status !== 'achieved')
+    .sort((a, b) => (lastUse.get(b.id) ?? '').localeCompare(lastUse.get(a.id) ?? '') || a.name.localeCompare(b.name));
   const needsCategory = !categoryId;
   const cats = snapshot.categories.filter((c) => !c.archived).sort(bySort);
   const acts = snapshot.activities.filter((a) => a.categoryId === categoryId && !a.archived).sort(bySort);
@@ -156,7 +162,7 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
     <Sheet
       open
       onClose={close}
-      title={`Log · ${goal.name}`}
+      title={goal.type === 'log' ? 'Track' : `Log · ${goal.name}`}
       footer={
         <>
           <Button className="flex-1" onClick={close}>Cancel</Button>
@@ -167,6 +173,35 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
       }
     >
       <div className="flex flex-col gap-5">
+        {goal.type === 'log' && (
+          <div role="radiogroup" aria-label="Which track" className="flex flex-wrap gap-2">
+            {tracks.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="radio"
+                aria-checked={t.id === goal.id}
+                onClick={() => t.id !== goal.id && ui.openQuickLog({ goalId: t.id, date })}
+                className={cx(
+                  'min-h-10 rounded-full border px-3.5 text-sm font-semibold',
+                  t.id === goal.id ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface hover:bg-surface2',
+                )}
+              >
+                {t.name}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                ui.setGoalFormOpen('log');
+              }}
+              className="min-h-10 rounded-full border border-dashed border-line px-3.5 text-sm font-semibold text-accent"
+            >
+              + New
+            </button>
+          </div>
+        )}
         {needsCategory ? (
           <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted">Where does this goal belong?</span>

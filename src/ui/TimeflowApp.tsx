@@ -150,7 +150,14 @@ function Shell() {
         </nav>
       </div>
 
-      {ui.goalFormOpen && <GoalForm initialType={ui.goalFormOpen === 'log' ? 'log' : undefined} onClose={() => ui.setGoalFormOpen(false)} />}
+      {ui.goalFormOpen && (
+        <GoalForm
+          initialType={ui.goalFormOpen === 'log' ? 'log' : undefined}
+          onClose={() => ui.setGoalFormOpen(false)}
+          // Track nuevo: al guardarlo se abre su registro.
+          onSaved={ui.goalFormOpen === 'log' ? (id) => ui.openQuickLog({ goalId: id }) : undefined}
+        />
+      )}
       <QuickLog />
       <EntryForm />
       <SleepForm />

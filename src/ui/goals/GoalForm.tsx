@@ -85,7 +85,7 @@ export function GoalForm({ goalId, onClose, onSaved, initialType }: { goalId?: s
       open
       wide
       onClose={onClose}
-      title={existing ? 'Edit goal' : 'New goal'}
+      title={existing ? (g.type === 'log' ? 'Edit track' : 'Edit goal') : g.type === 'log' ? 'New track' : 'New goal'}
       footer={
         <>
           {existing && (

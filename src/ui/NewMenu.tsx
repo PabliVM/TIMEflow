@@ -37,7 +37,7 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
 
   const groups: { key: 'targets' | 'tracks'; label: string; hint: string; icon: IconName; goals: typeof active }[] = [
     { key: 'targets', label: 'Target', hint: 'Log for one of your active targets', icon: 'target', goals: active.filter((g) => g.type !== 'log') },
-    { key: 'tracks', label: 'Track', hint: 'Count something, or start a new track', icon: 'flame', goals: active.filter((g) => g.type === 'log') },
+    { key: 'tracks', label: 'Track', hint: 'Log something you count', icon: 'flame', goals: active.filter((g) => g.type === 'log') },
   ];
 
   return (
@@ -79,6 +79,13 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
                 role="menuitem"
                 aria-expanded={section === grp.key}
                 onClick={() => {
+                  // Track: abre directamente el formulario (el último track usado, o uno nuevo).
+                  if (grp.key === 'tracks') {
+                    setOpen(false);
+                    if (grp.goals.length) ui.openQuickLog({ goalId: grp.goals[0].id });
+                    else ui.setGoalFormOpen('log');
+                    return;
+                  }
                   setSection(section === grp.key ? null : grp.key);
                   setQuery('');
                 }}
@@ -91,7 +98,7 @@ export function NewMenu({ variant }: { variant: 'sidebar' | 'fab' }) {
                   <span className="block text-sm font-semibold">{grp.label}</span>
                   <span className="block truncate text-xs text-muted">{grp.hint}</span>
                 </span>
-                <Icon name="down" size={16} className={cx('shrink-0 text-muted transition-transform', section === grp.key && 'rotate-180')} />
+                {grp.key === 'targets' && <Icon name="down" size={16} className={cx('shrink-0 text-muted transition-transform', section === grp.key && 'rotate-180')} />}
               </button>
               {section === grp.key && (
                 <div className="mb-1 ml-6 flex flex-col border-l border-line pl-2">
