@@ -86,7 +86,7 @@ export function TargetsStrip() {
                         : `${formatDuration(p.seconds)} · ${plural(p.count, 'session')}`}
               </p>
               <div className="flex gap-2">
-                <Button icon="plus" className="min-h-9 flex-1 px-3" onClick={() => ui.openEntryForm({ goalId: g.id, activityId: nextTask?.activityId ?? g.plan?.routine[0]?.activityId })}>
+                <Button icon="plus" className="min-h-9 flex-1 px-3" onClick={() => ui.openQuickLog({ goalId: g.id, activityId: nextTask?.activityId })}>
                   Log
                 </Button>
               </div>

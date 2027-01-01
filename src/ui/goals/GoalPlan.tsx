@@ -157,7 +157,7 @@ export function GoalPlanCard({ goal, onClose }: { goal: Goal; onClose: () => voi
 
   const log = (activityId?: string) => {
     onClose();
-    ui.openEntryForm({ goalId: goal.id, activityId });
+    ui.openQuickLog({ goalId: goal.id, activityId });
   };
 
   return (

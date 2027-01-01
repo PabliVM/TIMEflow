@@ -15,6 +15,12 @@ export interface EntryFormRequest {
   activityId?: string;
 }
 
+export interface QuickLogRequest {
+  goalId: string;
+  /** Actividad sugerida (p. ej. la de una tarea del plan). */
+  activityId?: string;
+}
+
 interface ConfirmOptions {
   title: string;
   message: string;
@@ -29,6 +35,9 @@ interface UIValue {
   timerOpen: boolean;
   openEntryForm(r?: EntryFormRequest): void;
   goalFormOpen: boolean;
+  /** Registro rápido ligado a un objetivo. */
+  quickLog: QuickLogRequest | null;
+  openQuickLog(r: QuickLogRequest | null): void;
   setGoalFormOpen(v: boolean): void;
   openSleepForm(entryId?: string): void;
   openDetail(id: string): void;
@@ -49,6 +58,7 @@ export function useUI() {
 export function UIProvider({ children }: { children: ReactNode }) {
   const [entryForm, setEntryForm] = useState<EntryFormRequest | null>(null);
   const [goalFormOpen, setGoalFormOpen] = useState(false);
+  const [quickLog, setQuickLog] = useState<QuickLogRequest | null>(null);
   const [sleepForm, setSleepForm] = useState<{ entryId?: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [timerOpen, setTimerOpen] = useState(false);
@@ -86,6 +96,11 @@ export function UIProvider({ children }: { children: ReactNode }) {
       },
       goalFormOpen,
       setGoalFormOpen,
+      quickLog,
+      openQuickLog: (r) => {
+        setDetailId(null);
+        setQuickLog(r);
+      },
       openSleepForm: (entryId) => {
         setDetailId(null);
         setSleepForm({ entryId });
@@ -100,7 +115,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
       confirm,
       toast,
     }),
-    [entryForm, goalFormOpen, sleepForm, detailId, timerOpen, confirm, toast],
+    [entryForm, goalFormOpen, quickLog, sleepForm, detailId, timerOpen, confirm, toast],
   );
 
   return (

@@ -1,0 +1,242 @@
+'use client';
+
+import { useState } from 'react';
+import { validateEntry } from '@/domain/entries';
+import { formatDuration, maskClockInput, parseClockInput } from '@/domain/format';
+import { bySort } from '@/domain/hierarchy';
+import { uuid } from '@/domain/ids';
+import { localTimeZone, nowIso, todayKey } from '@/domain/time';
+import type { Goal, TimeEntry } from '@/domain/types';
+import { useStore } from '@/state/store';
+import { Icon } from '../icons';
+import { Button, Field, Input, Sheet, Textarea, cx } from '../primitives';
+import { useUI } from '../ui-context';
+import type { QuickLogRequest } from '../ui-context';
+
+const QUICK = [15, 30, 45, 60];
+
+export function QuickLog() {
+  const { quickLog } = useUI();
+  const { snapshot } = useStore();
+  const goal = quickLog ? snapshot.goals.find((g) => g.id === quickLog.goalId) : undefined;
+  if (!quickLog || !goal) return null;
+  return <QuickLogInner key={`${goal.id}-${quickLog.activityId ?? ''}`} goal={goal} req={quickLog} />;
+}
+
+/** Registro del día desde un objetivo: la categoría y la actividad se deducen del objetivo. */
+function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
+  const store = useStore();
+  const { snapshot, lookup } = store;
+  const ui = useUI();
+
+  // Actividad: la sugerida, la del último registro del objetivo o la primera vinculada.
+  const last = snapshot.entries
+    .filter((e) => e.goalId === goal.id)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0];
+  const links = snapshot.goalLinks.filter((l) => l.goalId === goal.id);
+  const linkedActivity =
+    links.find((l) => l.activityId)?.activityId ??
+    (links.find((l) => l.subactivityId) ? lookup.subactivity.get(links.find((l) => l.subactivityId)!.subactivityId!)?.activityId : undefined);
+  const [activityId, setActivityId] = useState<string | undefined>(() => {
+    const a = req.activityId ?? last?.activityId ?? linkedActivity;
+    return a && lookup.activity.has(a) ? a : undefined;
+  });
+  const [categoryId, setCategoryId] = useState<string | undefined>(
+    () => (activityId && lookup.activity.get(activityId)?.categoryId) || last?.categoryId || goal.categoryId,
+  );
+
+  const [date, setDate] = useState(todayKey());
+  const [dur, setDur] = useState('');
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<Set<string>>(new Set());
+  const [notes, setNotes] = useState('');
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const metrics = goal.metrics ?? [];
+  const pending = (goal.milestones ?? []).filter((m) => !m.achievedAt);
+  const parsed = parseClockInput(dur);
+  const close = () => ui.openQuickLog(null);
+  const needsCategory = !categoryId;
+  const cats = snapshot.categories.filter((c) => !c.archived).sort(bySort);
+  const acts = snapshot.activities.filter((a) => a.categoryId === categoryId && !a.archived).sort(bySort);
+
+  const save = async () => {
+    if (busy) return;
+    if (parsed === null) return setErrors(['Invalid duration: use H:MM (minutes 00–59).']);
+    const measures = Object.fromEntries(
+      Object.entries(amounts).filter(([, v]) => v.trim() !== '' && Number(v) > 0).map(([k, v]) => [k, Number(v)]),
+    );
+    const hasAmounts = Object.keys(measures).length > 0;
+    if (!parsed && !hasAmounts) return setErrors([metrics.length ? 'Enter how long, or how much you did.' : 'Enter how long you spent.']);
+    const errs = validateEntry({ categoryId, durationSeconds: parsed, subactivities: [], allowZeroDuration: hasAmounts });
+    if (errs.length) return setErrors(errs);
+    const t = nowIso();
+    const entry: TimeEntry = {
+      id: uuid(),
+      date,
+      categoryId: categoryId!,
+      activityId,
+      durationSeconds: parsed,
+      method: 'duration',
+      goalId: goal.id,
+      measures: hasAmounts ? measures : undefined,
+      notes: notes.trim(),
+      timeZone: localTimeZone(),
+      createdAt: t,
+      updatedAt: t,
+    };
+    setBusy(true);
+    try {
+      await store.saveEntry(entry, []);
+      if (done.size) {
+        await store.setGoalMilestones(
+          goal.id,
+          (goal.milestones ?? []).map((m) => (done.has(m.id) ? { ...m, achievedAt: date, entryId: entry.id } : m)),
+        );
+      }
+      if (!goal.categoryId) await store.updateGoal(goal.id, { categoryId });
+      ui.toast(done.size ? `Logged · ${done.size} milestone${done.size > 1 ? 's' : ''}` : 'Logged');
+      close();
+    } catch {
+      setErrors(['Couldn’t save. Please try again.']);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const where = [categoryId && lookup.category.get(categoryId)?.name, activityId && lookup.activity.get(activityId)?.name].filter(Boolean).join(' › ');
+
+  return (
+    <Sheet
+      open
+      onClose={close}
+      title={`Log · ${goal.name}`}
+      footer={
+        <>
+          <Button className="flex-1" onClick={close}>Cancel</Button>
+          <Button className="flex-[2]" variant="primary" onClick={save} disabled={busy}>Save</Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        {needsCategory ? (
+          <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Where does this goal belong?</span>
+            <p className="text-xs text-muted">Pick it once; next time it’s filled in for you.</p>
+            <div className="flex flex-wrap gap-2">
+              {cats.map((c) => (
+                <button key={c.id} type="button" onClick={() => setCategoryId(c.id)} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-sm">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: lookup.category.get(categoryId!)?.color }} />
+              <span className="min-w-0 flex-1 truncate">{where}</span>
+              <button
+                type="button"
+                className="shrink-0 text-xs font-semibold text-accent"
+                onClick={() => {
+                  close();
+                  ui.openEntryForm({ goalId: goal.id, activityId, date });
+                }}
+              >
+                Change
+              </button>
+            </div>
+            {!activityId && acts.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {acts.map((a) => (
+                  <button key={a.id} type="button" onClick={() => setActivityId(a.id)} className="min-h-9 rounded-full border border-dashed border-line px-3 text-xs text-muted hover:text-fg">
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <Field label="Day">{(id) => <Input id={id} type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />}</Field>
+
+        {metrics.length > 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            {metrics.map((m) => (
+              <Field key={m.id} label={m.name}>
+                {(id) => (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id={id}
+                      type="number"
+                      min={0}
+                      inputMode="decimal"
+                      placeholder="0"
+                      className="text-center font-mono text-xl tabular-nums sm:text-xl"
+                      value={amounts[m.id] ?? ''}
+                      onChange={(e) => setAmounts({ ...amounts, [m.id]: e.target.value })}
+                    />
+                    <span className="shrink-0 text-xs text-muted">{m.unit}</span>
+                  </div>
+                )}
+              </Field>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2">
+          <Field label={metrics.length ? 'Time · optional' : 'Time'} hint={parsed ? `= ${formatDuration(parsed)}` : 'H:MM · e.g. 45 → 0:45'}>
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0:00"
+                value={dur}
+                onChange={(e) => setDur(maskClockInput(e.target.value))}
+                className="max-w-[10rem] text-center font-mono text-xl tabular-nums sm:text-xl"
+              />
+            )}
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            {QUICK.map((m) => (
+              <button key={m} type="button" onClick={() => setDur(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`)} className="min-h-10 rounded-full border border-line px-3 text-sm hover:bg-surface2">
+                {formatDuration(m * 60)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {pending.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Milestones reached today · optional</span>
+            <div className="flex flex-wrap gap-2">
+              {pending.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={done.has(m.id)}
+                  onClick={() => setDone((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })}
+                  className={cx('inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm', done.has(m.id) ? 'border-accent bg-accent text-accentfg' : 'border-line')}
+                >
+                  <Icon name="target" size={16} /> {m.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <Field label="Note · optional">{(id) => <Textarea id={id} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What did you do?" />}</Field>
+
+        {errors.length > 0 && (
+          <ul className="rounded-xl bg-danger/10 p-3 text-sm text-danger" role="alert">
+            {errors.map((e) => <li key={e}>{e}</li>)}
+          </ul>
+        )}
+      </div>
+    </Sheet>
+  );
+}

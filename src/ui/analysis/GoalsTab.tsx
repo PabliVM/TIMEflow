@@ -68,7 +68,7 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal; onClose: () => void
     <Sheet open wide onClose={onClose} title={goal.name} footer={
         <>
           <Button icon="edit" className="flex-1" onClick={onEdit}>Edit</Button>
-          <Button icon="plus" variant="primary" className="flex-[2]" onClick={() => { onClose(); ui.openEntryForm({ goalId: goal.id }); }}>Log session</Button>
+          <Button icon="plus" variant="primary" className="flex-[2]" onClick={() => { onClose(); ui.openQuickLog({ goalId: goal.id }); }}>Log today</Button>
         </>
       }>
       <div className="flex flex-col gap-4">

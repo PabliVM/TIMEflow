@@ -7,6 +7,7 @@ import { EntryDetail } from './entry/EntryDetail';
 import { GoalForm } from './goals/GoalForm';
 import { GoalsView } from './goals/GoalsView';
 import { NewMenu } from './NewMenu';
+import { QuickLog } from './goals/QuickLog';
 import { EntryForm } from './entry/EntryForm';
 import { SleepForm } from './entry/SleepForm';
 import { Icon } from './icons';
@@ -150,6 +151,7 @@ function Shell() {
       </div>
 
       {ui.goalFormOpen && <GoalForm onClose={() => ui.setGoalFormOpen(false)} />}
+      <QuickLog />
       <EntryForm />
       <SleepForm />
       <EntryDetail />
