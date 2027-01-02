@@ -17,8 +17,22 @@ export function SwRegister() {
     navigator.serviceWorker
       .register('/sw.js', { updateViaCache: 'none' })
       .then((reg) => {
-        const check = () => document.visibilityState === 'visible' && reg.update().catch(() => undefined);
+        const check = () => {
+          if (document.visibilityState !== 'visible') return;
+          reg.update().catch(() => undefined);
+          // Nueva versión desplegada: recargar para usarla (sin perder datos: viven en IndexedDB).
+          fetch('/api/version', { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((v: { build?: string } | null) => {
+              if (v?.build && v.build !== process.env.NEXT_PUBLIC_BUILD_ID && !reloaded && !document.querySelector('[role=dialog]')) {
+                reloaded = true;
+                location.reload();
+              }
+            })
+            .catch(() => undefined);
+        };
         document.addEventListener('visibilitychange', check);
+        check();
       })
       .catch(() => undefined);
     return () => navigator.serviceWorker.removeEventListener('controllerchange', onChange);
