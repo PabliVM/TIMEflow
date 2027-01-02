@@ -218,7 +218,8 @@ export function DayList({ entries, date }: { entries: TimeEntry[]; date?: string
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{title}</span>
                 <span className="block truncate text-xs text-muted">
-                  {[...new Set(grp.entries.map((e) => {
+                  {[...new Set(grp.entries.flatMap((e) => (subsByEntry.get(e.id) ?? []).map((x) => lookup.subactivity.get(x.subactivityId)?.name ?? '')).filter(Boolean))].join(' · ') ||
+                  [...new Set(grp.entries.map((e) => {
                     const l = entryLabel(e, subsByEntry.get(e.id) ?? [], lookup);
                     return l !== title ? l : (e.goalId && snapshot.goals.find((g) => g.id === e.goalId)?.name) || '';
                   }).filter((n) => n && n !== title))].join(' · ') || plural(grp.entries.length, 'entry', 'entries')}

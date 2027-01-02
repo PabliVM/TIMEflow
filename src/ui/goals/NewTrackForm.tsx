@@ -25,7 +25,9 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   const ui = useUI();
   const [categoryId, setCategoryId] = useState('');
   const [activityId, setActivityId] = useState('');
-  const [subactivityId, setSubactivityId] = useState('');
+  // Varias subactividades en un mismo registro (medidas y tiempo, comunes).
+  const [subIds, setSubIds] = useState<string[]>([]);
+  const subactivityId = subIds.length === 1 ? subIds[0] : '';
   const [date, setDate] = useState(todayKey());
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
@@ -115,7 +117,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         createdAt: t,
         updatedAt: t,
       };
-      await store.saveEntry(entry, subactivityId ? [{ subactivityId }] : []);
+      await store.saveEntry(entry, subIds.map((x) => ({ subactivityId: x })));
       if (targetId === '__new') {
         ui.toast('Logged · now set up your target');
         setGoalFor({ name, logCategoryId: categoryId, logActivityId: activityId || undefined, trackId: track.id });
@@ -149,30 +151,30 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         <p className="text-sm text-muted">Something you did, with no goal behind it: a run, 300 squats… Next time it’s one tap away.</p>
         <Level title="What did you do?">
           {cats.map((c) => (
-            <Chip key={c.id} on={categoryId === c.id} color={c.color} onClick={() => { setCategoryId(c.id); setActivityId(''); setSubactivityId(''); loadCounts(nameOf(c.id, '', '')); }}>
+            <Chip key={c.id} on={categoryId === c.id} color={c.color} onClick={() => { setCategoryId(c.id); setActivityId(''); setSubIds([]); loadCounts(nameOf(c.id, '', '')); }}>
               {c.name}
             </Chip>
           ))}
-          <AddChip label="category" onAdd={async (n) => { const id = await store.createNode('category', null, n, CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length]); setCategoryId(id); setActivityId(''); setSubactivityId(''); }} />
+          <AddChip label="category" onAdd={async (n) => { const id = await store.createNode('category', null, n, CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length]); setCategoryId(id); setActivityId(''); setSubIds([]); }} />
         </Level>
         {categoryId && (
           <Level title="Activity · optional">
             {acts.map((a) => (
-              <Chip key={a.id} on={activityId === a.id} onClick={() => { const v = activityId === a.id ? '' : a.id; setActivityId(v); setSubactivityId(''); loadCounts(nameOf(categoryId, v, '')); }}>
+              <Chip key={a.id} on={activityId === a.id} onClick={() => { const v = activityId === a.id ? '' : a.id; setActivityId(v); setSubIds([]); loadCounts(nameOf(categoryId, v, '')); }}>
                 {a.name}
               </Chip>
             ))}
-            <AddChip label="activity" onAdd={async (n) => { const id = await store.createNode('activity', categoryId, n); setActivityId(id); setSubactivityId(''); }} />
+            <AddChip label="activity" onAdd={async (n) => { const id = await store.createNode('activity', categoryId, n); setActivityId(id); setSubIds([]); }} />
           </Level>
         )}
         {activityId && (
-          <Level title="Subactivity · optional">
+          <Level title="Subactivities · optional, pick several">
             {subs.map((x) => (
-              <Chip key={x.id} on={subactivityId === x.id} onClick={() => { const v = subactivityId === x.id ? '' : x.id; setSubactivityId(v); loadCounts(nameOf(categoryId, activityId, v)); }}>
+              <Chip key={x.id} on={subIds.includes(x.id)} onClick={() => { const next = subIds.includes(x.id) ? subIds.filter((y) => y !== x.id) : [...subIds, x.id]; setSubIds(next); loadCounts(nameOf(categoryId, activityId, next.length === 1 ? next[0] : '')); }}>
                 {x.name}
               </Chip>
             ))}
-            <AddChip label="subactivity" onAdd={async (n) => { const id = await store.createNode('subactivity', activityId, n); setSubactivityId(id); }} />
+            <AddChip label="subactivity" onAdd={async (n) => { const id = await store.createNode('subactivity', activityId, n); setSubIds([...subIds, id]); }} />
           </Level>
         )}
         <Field label="Day">{(id) => <Input id={id} type="date" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />}</Field>

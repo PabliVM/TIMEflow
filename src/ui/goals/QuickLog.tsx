@@ -91,6 +91,11 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
   const needsCategory = !categoryId;
   const cats = snapshot.categories.filter((c) => !c.archived).sort(bySort);
   const acts = snapshot.activities.filter((a) => a.categoryId === categoryId && !a.archived).sort(bySort);
+  const subsOfAct = activityId ? snapshot.subactivities.filter((x) => x.activityId === activityId && !x.archived).sort(bySort) : [];
+  // Subactividades de este registro (varias; tiempo y medidas comunes). Por defecto, las del último registro.
+  const [subIds, setSubIds] = useState<string[]>(() =>
+    last && last.activityId === activityId ? snapshot.entrySubactivities.filter((l) => l.entryId === last.id).map((l) => l.subactivityId) : [],
+  );
 
   const save = async () => {
     if (busy) return;
@@ -109,7 +114,7 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
     const seconds = parsed || range?.seconds || 0;
     if (range && parsed && parsed > range.seconds) return setErrors(['Time can’t exceed the time between start and end.']);
     if (!seconds && !hasAmounts && !countsTimes) return setErrors([metrics.length ? 'Enter how long, or how much you did.' : 'Enter how long you spent.']);
-    const errs = validateEntry({ categoryId, durationSeconds: seconds, subactivities: [], allowZeroDuration: hasAmounts || countsTimes });
+    const errs = validateEntry({ categoryId, durationSeconds: seconds, subactivities: subIds.map(() => ({})), allowZeroDuration: hasAmounts || countsTimes });
     if (errs.length) return setErrors(errs);
     const t = nowIso();
     const entry: TimeEntry = {
@@ -130,7 +135,7 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
     };
     setBusy(true);
     try {
-      await store.saveEntry(entry, []);
+      await store.saveEntry(entry, subIds.filter((x) => subsOfAct.some((s) => s.id === x)).map((x) => ({ subactivityId: x })));
       // Recordar en qué página vas para el próximo registro.
       const positions = new Map<string, number>();
       for (const m of metrics) {
@@ -239,6 +244,19 @@ function QuickLogInner({ goal, req }: { goal: Goal; req: QuickLogRequest }) {
                 Change
               </button>
             </div>
+            {subsOfAct.length > 0 && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Subactivities">
+                {subsOfAct.map((x) => {
+                  const on = subIds.includes(x.id);
+                  return (
+                    <button key={x.id} type="button" aria-pressed={on} onClick={() => setSubIds(on ? subIds.filter((y) => y !== x.id) : [...subIds, x.id])}
+                      className={cx('min-h-9 rounded-full border px-3 text-xs font-semibold', on ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface')}>
+                      {x.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {!activityId && acts.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {acts.map((a) => (
