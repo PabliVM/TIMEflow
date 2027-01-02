@@ -24,10 +24,13 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   const { snapshot } = store;
   const ui = useUI();
   const [categoryId, setCategoryId] = useState('');
-  const [activityId, setActivityId] = useState('');
+  // Varias actividades (misma categoría): la primera es la principal.
+  const [actIds, setActIds] = useState<string[]>([]);
+  const activityId = actIds.length === 1 ? actIds[0] : '';
+  const mainActivityId = actIds[0] ?? '';
   // Varias subactividades en un mismo registro (medidas y tiempo, comunes).
   const [subIds, setSubIds] = useState<string[]>([]);
-  const subactivityId = subIds.length === 1 ? subIds[0] : '';
+  const subactivityId = subIds.length === 1 && actIds.length <= 1 ? subIds[0] : '';
   const [date, setDate] = useState(todayKey());
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
@@ -64,7 +67,9 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
 
   const cats = snapshot.categories.filter((c) => !c.archived).sort(bySort);
   const acts = snapshot.activities.filter((a) => a.categoryId === categoryId && !a.archived).sort(bySort);
-  const subs = snapshot.subactivities.filter((x) => x.activityId === activityId && !x.archived).sort(bySort);
+  const subs = snapshot.subactivities
+    .filter((x) => actIds.includes(x.activityId) && !x.archived)
+    .sort((a, b) => actIds.indexOf(a.activityId) - actIds.indexOf(b.activityId) || a.sortOrder - b.sortOrder);
   const name =
     (subactivityId && snapshot.subactivities.find((s) => s.id === subactivityId)?.name) ||
     (activityId && snapshot.activities.find((a) => a.id === activityId)?.name) ||
@@ -93,7 +98,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
       if (!track) {
         track = {
           id: uuid(), name, description: '', type: 'log', startDate: date, status: 'in_progress', archived: false, showTenThousand: false,
-          createdAt: t, updatedAt: t, logCategoryId: categoryId, logActivityId: activityId || undefined, metrics: metrics.length ? metrics : undefined,
+          createdAt: t, updatedAt: t, logCategoryId: categoryId, logActivityId: mainActivityId || undefined, metrics: metrics.length ? metrics : undefined,
         };
         await store.saveGoal(track, []);
       } else if (metrics.length !== (track.metrics ?? []).length || metrics.some((m) => !track!.metrics?.some((x) => x.id === m.id))) {
@@ -105,7 +110,8 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         id: uuid(),
         date,
         categoryId,
-        activityId: activityId || undefined,
+        activityId: mainActivityId || undefined,
+        extraActivityIds: actIds.length > 1 ? actIds.slice(1) : undefined,
         durationSeconds: seconds,
         method: range ? 'range' : 'duration',
         startAt: range?.startAt,
@@ -120,7 +126,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
       await store.saveEntry(entry, subIds.map((x) => ({ subactivityId: x })));
       if (targetId === '__new') {
         ui.toast('Logged · now set up your target');
-        setGoalFor({ name, logCategoryId: categoryId, logActivityId: activityId || undefined, trackId: track.id });
+        setGoalFor({ name, logCategoryId: categoryId, logActivityId: mainActivityId || undefined, trackId: track.id });
         return;
       }
       if (targetId) await store.setGoalParent(track.id, targetId);
@@ -151,30 +157,36 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         <p className="text-sm text-muted">Something you did, with no goal behind it: a run, 300 squats… Next time it’s one tap away.</p>
         <Level title="What did you do?">
           {cats.map((c) => (
-            <Chip key={c.id} on={categoryId === c.id} color={c.color} onClick={() => { setCategoryId(c.id); setActivityId(''); setSubIds([]); loadCounts(nameOf(c.id, '', '')); }}>
+            <Chip key={c.id} on={categoryId === c.id} color={c.color} onClick={() => { setCategoryId(c.id); setActIds([]); setSubIds([]); loadCounts(nameOf(c.id, '', '')); }}>
               {c.name}
             </Chip>
           ))}
-          <AddChip label="category" onAdd={async (n) => { const id = await store.createNode('category', null, n, CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length]); setCategoryId(id); setActivityId(''); setSubIds([]); }} />
+          <AddChip label="category" onAdd={async (n) => { const id = await store.createNode('category', null, n, CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length]); setCategoryId(id); setActIds([]); setSubIds([]); }} />
         </Level>
         {categoryId && (
-          <Level title="Activity · optional">
+          <Level title="Activities · optional, pick several">
             {acts.map((a) => (
-              <Chip key={a.id} on={activityId === a.id} onClick={() => { const v = activityId === a.id ? '' : a.id; setActivityId(v); setSubIds([]); loadCounts(nameOf(categoryId, v, '')); }}>
+              <Chip key={a.id} on={actIds.includes(a.id)} onClick={() => {
+                const next = actIds.includes(a.id) ? actIds.filter((y) => y !== a.id) : [...actIds, a.id];
+                setActIds(next);
+                const keep = subIds.filter((sid) => next.includes(snapshot.subactivities.find((x) => x.id === sid)?.activityId ?? ''));
+                setSubIds(keep);
+                loadCounts(nameOf(categoryId, next.length === 1 ? next[0] : '', keep.length === 1 && next.length === 1 ? keep[0] : ''));
+              }}>
                 {a.name}
               </Chip>
             ))}
-            <AddChip label="activity" onAdd={async (n) => { const id = await store.createNode('activity', categoryId, n); setActivityId(id); setSubIds([]); }} />
+            <AddChip label="activity" onAdd={async (n) => { const id = await store.createNode('activity', categoryId, n); setActIds([...actIds, id]); }} />
           </Level>
         )}
-        {activityId && (
+        {actIds.length > 0 && (
           <Level title="Subactivities · optional, pick several">
             {subs.map((x) => (
-              <Chip key={x.id} on={subIds.includes(x.id)} onClick={() => { const next = subIds.includes(x.id) ? subIds.filter((y) => y !== x.id) : [...subIds, x.id]; setSubIds(next); loadCounts(nameOf(categoryId, activityId, next.length === 1 ? next[0] : '')); }}>
+              <Chip key={x.id} on={subIds.includes(x.id)} onClick={() => { const next = subIds.includes(x.id) ? subIds.filter((y) => y !== x.id) : [...subIds, x.id]; setSubIds(next); loadCounts(nameOf(categoryId, activityId, next.length === 1 && activityId ? next[0] : '')); }}>
                 {x.name}
               </Chip>
             ))}
-            <AddChip label="subactivity" onAdd={async (n) => { const id = await store.createNode('subactivity', activityId, n); setSubIds([...subIds, id]); }} />
+            <AddChip label="subactivity" onAdd={async (n) => { const id = await store.createNode('subactivity', actIds[actIds.length - 1], n); setSubIds([...subIds, id]); }} />
           </Level>
         )}
         <Field label="Day">{(id) => <Input id={id} type="date" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />}</Field>

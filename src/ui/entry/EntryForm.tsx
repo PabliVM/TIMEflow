@@ -17,6 +17,7 @@ import { useUI } from '../ui-context';
 import type { EntryFormRequest } from '../ui-context';
 import { HierarchyPicker } from './HierarchyPicker';
 import type { Selection } from './HierarchyPicker';
+import { selectedActivities } from './HierarchyPicker';
 
 const QUICK = [15, 30, 45, 60, 90];
 
@@ -38,6 +39,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
   const [sel, setSel] = useState<Selection>(() => ({
     categoryId: existing?.categoryId ?? (req.activityId ? store.lookup.activity.get(req.activityId)?.categoryId : undefined),
     activityId: existing?.activityId ?? (req.activityId && store.lookup.activity.has(req.activityId) ? req.activityId : undefined),
+    extraActivityIds: existing?.extraActivityIds,
     subs: (existing ? (subsByEntry.get(existing.id) ?? []) : []).map((l) => ({ subactivityId: l.subactivityId, durationSeconds: l.durationSeconds })),
   }));
   const initMin = existing ? Math.round(existing.durationSeconds / 60) : 0;
@@ -103,7 +105,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
   const path = sel.categoryId
     ? [
         store.lookup.category.get(sel.categoryId)?.name,
-        sel.activityId && store.lookup.activity.get(sel.activityId)?.name,
+        selectedActivities(sel).map((x) => store.lookup.activity.get(x)?.name).join(' + '),
         sel.subs.length ? sel.subs.map((x) => store.lookup.subactivity.get(x.subactivityId)?.name).join(', ') : '',
       ].filter(Boolean).join(' › ')
     : 'Not chosen';
@@ -168,6 +170,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
       date,
       categoryId: sel.categoryId!,
       activityId: sel.activityId,
+      extraActivityIds: sel.extraActivityIds?.length ? sel.extraActivityIds : undefined,
       startAt,
       endAt,
       durationSeconds,

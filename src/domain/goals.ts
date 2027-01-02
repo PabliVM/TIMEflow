@@ -1,3 +1,4 @@
+import { entryActivityIds } from './hierarchy';
 import { subactivitySeconds } from './entries';
 import { startOfMonth, startOfWeek } from './time';
 import type { EntrySubactivity, Goal, GoalLink, GoalMetric, TimeEntry } from './types';
@@ -25,7 +26,7 @@ export function goalContribution(goal: Goal, links: GoalLink[], entry: TimeEntry
         matched = true;
         partial += s;
       }
-    } else if (l.activityId && entry.activityId === l.activityId) {
+    } else if (l.activityId && entryActivityIds(entry).includes(l.activityId)) {
       matched = full = true;
     } else if (l.categoryId && !l.activityId && entry.categoryId === l.categoryId) {
       matched = full = true;

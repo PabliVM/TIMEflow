@@ -332,3 +332,14 @@ test('KPI: páginas por día y días por semana (últimas 4 semanas)', async () 
   const days = kpiValue(g, [], es, new Map(), { id: 'k2', kind: 'days_week' }, '2027-01-01');
   assert.equal(days.value, 0.5);
 });
+
+test('varias actividades en un registro: el tiempo se reparte en stats y cuenta para objetivos', async () => {
+  const { sumBy, activityKey, attributedSeconds } = await import('./stats');
+  const { goalContribution } = await import('./goals');
+  const e = entry({ id: 'm', categoryId: 'c', activityId: 'a1', extraActivityIds: ['a2'], durationSeconds: 3600 });
+  const by = sumBy([{ entry: e, seconds: 3600 }], activityKey);
+  assert.deepEqual(by.map((x) => [x.key, x.seconds]).sort(), [['a1', 1800], ['a2', 1800]]);
+  assert.equal(attributedSeconds(e, { activityId: 'a2' }, { subsByEntry: new Map() }), 1800);
+  const g: Goal = { id: 'g', name: 'x', description: '', type: 'time', startDate: '2020-01-01', status: 'in_progress', archived: false, showTenThousand: false, createdAt: T, updatedAt: T };
+  assert.equal(goalContribution(g, [{ id: 'l', goalId: 'g', activityId: 'a2' }], e, []).matched, true);
+});

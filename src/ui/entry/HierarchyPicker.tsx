@@ -11,8 +11,13 @@ import { useUI } from '../ui-context';
 export interface Selection {
   categoryId?: string;
   activityId?: string;
+  /** Otras actividades marcadas (misma categoría). */
+  extraActivityIds?: string[];
   subs: SubInput[];
 }
+
+/** Actividades marcadas: principal + extra. */
+export const selectedActivities = (v: Selection) => [v.activityId, ...(v.extraActivityIds ?? [])].filter((x): x is string => !!x);
 
 function Chip({ selected, color, onClick, children }: { selected: boolean; color?: string; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -82,12 +87,19 @@ export function HierarchyPicker({ value, onChange, showSubDurations = true }: { 
   const { snapshot, lookup } = useStore();
   const cats = snapshot.categories.filter((c) => !c.archived || c.id === value.categoryId).sort(bySort);
   const acts = snapshot.activities
-    .filter((a) => a.categoryId === value.categoryId && (!a.archived || a.id === value.activityId))
+    .filter((a) => a.categoryId === value.categoryId && (!a.archived || selectedActivities(value).includes(a.id)))
     .sort(bySort);
+  const selActs = selectedActivities(value);
   const selectedSubs = new Set(value.subs.map((s) => s.subactivityId));
   const subs = snapshot.subactivities
-    .filter((s) => s.activityId === value.activityId && (!s.archived || selectedSubs.has(s.id)))
-    .sort(bySort);
+    .filter((s) => selActs.includes(s.activityId) && (!s.archived || selectedSubs.has(s.id)))
+    .sort((a, b) => selActs.indexOf(a.activityId) - selActs.indexOf(b.activityId) || a.sortOrder - b.sortOrder);
+  /** Tocar una actividad la marca o la quita (varias a la vez); al quitarla se quitan sus subactividades. */
+  const toggleAct = (id: string) => {
+    const next = selActs.includes(id) ? selActs.filter((x) => x !== id) : [...selActs, id];
+    const keepSubs = value.subs.filter((s) => next.includes(lookup.subactivity.get(s.subactivityId)?.activityId ?? ''));
+    onChange({ ...value, activityId: next[0], extraActivityIds: next.length > 1 ? next.slice(1) : undefined, subs: keepSubs });
+  };
   const color = value.categoryId ? lookup.category.get(value.categoryId)?.color : undefined;
 
   const toggleSub = (id: string) =>
@@ -104,33 +116,33 @@ export function HierarchyPicker({ value, onChange, showSubDurations = true }: { 
       <Level title="Category" note="required">
         <div className="flex flex-wrap gap-2">
           {cats.map((c) => (
-            <Chip key={c.id} color={c.color} selected={c.id === value.categoryId} onClick={() => onChange({ categoryId: c.id, subs: [] })}>
+            <Chip key={c.id} color={c.color} selected={c.id === value.categoryId} onClick={() => onChange({ categoryId: c.id, subs: [], extraActivityIds: undefined })}>
               {c.name}
             </Chip>
           ))}
-          <Creator kind="category" parentId={null} onCreated={(id) => onChange({ categoryId: id, subs: [] })} />
+          <Creator kind="category" parentId={null} onCreated={(id) => onChange({ categoryId: id, subs: [], extraActivityIds: undefined })} />
         </div>
       </Level>
 
-      <Level depth={1} color={color} title={catName ? `Activity · ${catName}` : 'Activity'} note="optional" locked={!value.categoryId ? 'Choose a category first.' : undefined}>
+      <Level depth={1} color={color} title={catName ? `Activities · ${catName}` : 'Activities'} note="optional, multiple" locked={!value.categoryId ? 'Choose a category first.' : undefined}>
         <div className="flex flex-wrap gap-2">
           {acts.map((a) => (
             <Chip
               key={a.id}
               color={color}
-              selected={a.id === value.activityId}
-              onClick={() => onChange({ ...value, activityId: a.id === value.activityId ? undefined : a.id, subs: [] })}
+              selected={selActs.includes(a.id)}
+              onClick={() => toggleAct(a.id)}
             >
               {a.name}
             </Chip>
           ))}
-          <Creator kind="activity" parentId={value.categoryId ?? null} onCreated={(id) => onChange({ ...value, activityId: id, subs: [] })} />
+          <Creator kind="activity" parentId={value.categoryId ?? null} onCreated={(id) => { const next = [...selActs, id]; onChange({ ...value, activityId: next[0], extraActivityIds: next.length > 1 ? next.slice(1) : undefined }); }} />
         </div>
       </Level>
 
       {/* Tercer nivel: visible al elegir actividad (o si el registro ya tiene subactividades). */}
       {(value.activityId || value.subs.length > 0) && (
-      <Level depth={2} color={color} title={actName ? `Subactivities · ${actName}` : 'Subactivities'} note="optional, multiple" locked={!value.activityId ? 'Choose an activity first.' : undefined}>
+      <Level depth={2} color={color} title={selActs.length > 1 ? 'Subactivities' : actName ? `Subactivities · ${actName}` : 'Subactivities'} note="optional, multiple" locked={!value.activityId ? 'Choose an activity first.' : undefined}>
         <div className="flex flex-wrap gap-2">
           {subs.map((s) => (
             <Chip key={s.id} color={color} selected={selectedSubs.has(s.id)} onClick={() => toggleSub(s.id)}>

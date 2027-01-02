@@ -237,7 +237,10 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
         const deadEntries = new Set(s.entries.filter((e) => catIds.has(e.categoryId)).map((e) => e.id));
         for (const e of s.entries) {
           if (deadEntries.has(e.id)) ops.push({ type: 'delete', store: 'entries', key: e.id });
-          else if (e.activityId && actIds.has(e.activityId)) ops.push({ type: 'put', store: 'entries', value: { ...e, activityId: undefined, updatedAt: nowIso() } });
+          else if ((e.activityId && actIds.has(e.activityId)) || e.extraActivityIds?.some((x) => actIds.has(x))) {
+            const rest = [e.activityId, ...(e.extraActivityIds ?? [])].filter((x): x is string => !!x && !actIds.has(x));
+            ops.push({ type: 'put', store: 'entries', value: { ...e, activityId: rest[0], extraActivityIds: rest.length > 1 ? rest.slice(1) : undefined, updatedAt: nowIso() } });
+          }
         }
         for (const l of s.entrySubactivities) {
           if (deadEntries.has(l.entryId) || subIds.has(l.subactivityId)) ops.push({ type: 'delete', store: 'entrySubactivities', key: l.id });

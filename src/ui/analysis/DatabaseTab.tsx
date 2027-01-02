@@ -1,5 +1,6 @@
 'use client';
 
+import { entryActivityIds } from '@/domain/hierarchy';
 import { Fragment, useMemo, useState } from 'react';
 import { entriesToCsv } from '@/domain/backup';
 import { formatDate, formatDuration, formatTime, plural } from '@/domain/format';
@@ -34,7 +35,7 @@ export function DatabaseTab({ data }: { data: AnalysisData }) {
     const list = data.rows.filter(({ entry: e }) => {
       if (!needle) return true;
       const subs = (subsByEntry.get(e.id) ?? []).map((s) => lookup.subactivity.get(s.subactivityId)?.name ?? '');
-      return [lookup.category.get(e.categoryId)?.name, e.activityId && lookup.activity.get(e.activityId)?.name, ...subs, e.notes, e.goalId && goals.get(e.goalId)]
+      return [lookup.category.get(e.categoryId)?.name, ...entryActivityIds(e).map((id) => lookup.activity.get(id)?.name), ...subs, e.notes, e.goalId && goals.get(e.goalId)]
         .some((t) => t && t.toLocaleLowerCase('es').includes(needle));
     });
     const key = (e: (typeof list)[number]['entry']) => `${e.date}${e.startAt ?? 'z'}${e.createdAt}`;
@@ -120,7 +121,7 @@ export function DatabaseTab({ data }: { data: AnalysisData }) {
                       <tr className="border-t border-line hover:bg-surface2/60">
                         <td className="whitespace-nowrap px-3 py-2 tabular-nums">{e.date}</td>
                         <td className="px-3 py-2"><span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: categoryColor(lookup, e.categoryId) }} />{lookup.category.get(e.categoryId)?.name}</span></td>
-                        <td className="px-3 py-2">{e.activityId ? lookup.activity.get(e.activityId)?.name : '—'}</td>
+                        <td className="px-3 py-2">{entryActivityIds(e).map((id) => lookup.activity.get(id)?.name).join(' + ') || '—'}</td>
                         <td className="px-3 py-2">
                           {expandable ? (
                             <button type="button" className="inline-flex items-center gap-1 text-accent" onClick={() => setOpen(open === e.id ? null : e.id)} aria-expanded={open === e.id}>

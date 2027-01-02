@@ -134,6 +134,7 @@ export function mergeIntoRemote(remote: Snapshot, local: Snapshot): { merged: Sn
       ...e,
       categoryId: cat.get(e.categoryId) ?? e.categoryId,
       activityId: e.activityId && (act.get(e.activityId) ?? e.activityId),
+      extraActivityIds: e.extraActivityIds?.map((x) => act.get(x) ?? x),
     });
   }
   for (const l of local.entrySubactivities) {

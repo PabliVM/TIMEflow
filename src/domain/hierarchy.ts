@@ -31,22 +31,26 @@ export function buildLookup(s: Pick<Snapshot, 'categories' | 'activities' | 'sub
 
 export const categoryColor = (lk: Lookup, categoryId: string) => lk.category.get(categoryId)?.color ?? '#7C8798';
 
+/** Todas las actividades del registro (principal + extra), sin repetir. */
+export function entryActivityIds(e: Pick<TimeEntry, 'activityId' | 'extraActivityIds'>): string[] {
+  return [...new Set([e.activityId, ...(e.extraActivityIds ?? [])].filter((x): x is string => !!x))];
+}
+
 /** Nombre más específico del registro. */
 export function entryLabel(entry: TimeEntry, subs: EntrySubactivity[], lk: Lookup): string {
   if (subs.length === 1) {
     const sub = lk.subactivity.get(subs[0].subactivityId);
     if (sub) return sub.name;
   }
-  if (entry.activityId) {
-    const a = lk.activity.get(entry.activityId);
-    if (a) return a.name;
-  }
+  const acts = entryActivityIds(entry).map((id) => lk.activity.get(id)?.name).filter(Boolean);
+  if (acts.length) return acts.join(' + ');
   return lk.category.get(entry.categoryId)?.name ?? 'No category';
 }
 
 export function entryPath(entry: TimeEntry, lk: Lookup): string {
   const parts = [lk.category.get(entry.categoryId)?.name ?? 'No category'];
-  if (entry.activityId) parts.push(lk.activity.get(entry.activityId)?.name ?? '—');
+  const acts = entryActivityIds(entry).map((id) => lk.activity.get(id)?.name ?? '—');
+  if (acts.length) parts.push(acts.join(' + '));
   return parts.join(' › ');
 }
 

@@ -38,6 +38,8 @@ export interface TimeEntry extends Base {
   date: ISODate;
   categoryId: ID;
   activityId?: ID;
+  /** Otras actividades de la misma categoría en este registro (la principal es activityId). */
+  extraActivityIds?: ID[];
   startAt?: ISODateTime;
   endAt?: ISODateTime;
   /** Zona horaria IANA en la que se registró. */

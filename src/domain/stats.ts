@@ -1,3 +1,4 @@
+import { entryActivityIds } from './hierarchy';
 import { subactivitySeconds } from './entries';
 import { goalContribution } from './goals';
 import { addDays, addMonths, diffDays, endOfMonth, rangeKeys, startOfMonth, startOfWeek, startOfYear } from './time';
@@ -53,10 +54,12 @@ export interface StatsContext {
 /** Segundos que aporta un registro bajo el filtro (null = no coincide). */
 export function attributedSeconds(e: TimeEntry, f: Omit<Filter, 'start' | 'end'>, ctx: StatsContext): number | null {
   if (f.categoryId && e.categoryId !== f.categoryId) return null;
-  if (f.activityId && e.activityId !== f.activityId) return null;
+  const actIds = entryActivityIds(e);
+  if (f.activityId && !actIds.includes(f.activityId)) return null;
   if (f.method && e.method !== f.method) return null;
   const subs = ctx.subsByEntry.get(e.id) ?? [];
-  let seconds = e.durationSeconds;
+  // Varias actividades: al filtrar por una, le toca su parte del tiempo.
+  let seconds = f.activityId && actIds.length > 1 ? e.durationSeconds / actIds.length : e.durationSeconds;
   if (f.subactivityId) {
     const s = subactivitySeconds(e, subs, f.subactivityId);
     if (s === null) return null;
@@ -87,19 +90,26 @@ export function applyFilter(entries: TimeEntry[], f: Filter, ctx: StatsContext, 
 
 export const totalSeconds = (rows: Weighted[]) => rows.reduce((a, r) => a + r.seconds, 0);
 
-export function sumBy(rows: Weighted[], key: (e: TimeEntry) => string): { key: string; seconds: number; count: number }[] {
+export function sumBy(rows: Weighted[], key: (e: TimeEntry) => string | string[]): { key: string; seconds: number; count: number }[] {
   const m = new Map<string, { seconds: number; count: number }>();
   for (const r of rows) {
-    const k = key(r.entry);
-    const v = m.get(k) ?? { seconds: 0, count: 0 };
-    v.seconds += r.seconds;
-    v.count += 1;
-    m.set(k, v);
+    const raw = key(r.entry);
+    const ks = Array.isArray(raw) ? raw : [raw];
+    // Varias claves (p. ej. varias actividades): el tiempo se reparte a partes iguales.
+    for (const k of ks) {
+      const v = m.get(k) ?? { seconds: 0, count: 0 };
+      v.seconds += r.seconds / ks.length;
+      v.count += 1;
+      m.set(k, v);
+    }
   }
   return [...m].map(([key, v]) => ({ key, ...v })).sort((a, b) => b.seconds - a.seconds);
 }
 
-export const activityKey = (e: TimeEntry) => e.activityId ?? `cat:${e.categoryId}`;
+export const activityKey = (e: TimeEntry): string[] => {
+  const ids = entryActivityIds(e);
+  return ids.length ? ids : [`cat:${e.categoryId}`];
+};
 
 /** Frecuencia y tiempo conocido por subactividad. */
 export function bySubactivity(rows: Weighted[], subsByEntry: Map<string, EntrySubactivity[]>) {
