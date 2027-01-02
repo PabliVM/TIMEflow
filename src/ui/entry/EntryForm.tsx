@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { computeRange, validateEntry } from '@/domain/entries';
 import { formatDuration, maskClockInput, parseClockInput, toClockInput } from '@/domain/format';
 import { goalMetrics } from '@/domain/goals';
@@ -46,6 +46,9 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
   const [goalId, setGoalId] = useState(existing?.goalId ?? req.goalId ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [errors, setErrors] = useState<string[]>([]);
+  const errRef = useRef<HTMLUListElement>(null);
+  // Si falla al guardar, lleva el aviso a la vista (está al final del formulario).
+  useEffect(() => { if (errors.length) errRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [errors]);
   const [busy, setBusy] = useState(false);
 
   const range = start && end ? computeRange(date, start, end) : null;
@@ -129,7 +132,9 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
     let startAt: string | undefined;
     let endAt: string | undefined;
     const errs: string[] = [];
-    if (!typed && !start && !end && !lockedTimes && !hasAmounts) {
+    // Tracks y sesiones se pueden contar sin tiempo (igual que al registrarlos).
+    const countOnly = goal?.type === 'log' || goal?.type === 'frequency' || (!!existing && !existing.durationSeconds);
+    if (!typed && !start && !end && !lockedTimes && !hasAmounts && !countOnly) {
       return setErrors([goal?.metrics?.length ? 'Enter a duration, a time range or an amount.' : 'Enter a duration or a start and end time.']);
     }
     if (start || end || lockedTimes) {
@@ -141,7 +146,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
         if (durationSeconds > range.seconds) errs.push('Duration can’t exceed the time between start and end.');
       }
     }
-    errs.push(...validateEntry({ categoryId: sel.categoryId, durationSeconds, subactivities: sel.subs, allowZeroDuration: hasAmounts }));
+    errs.push(...validateEntry({ categoryId: sel.categoryId, durationSeconds, subactivities: sel.subs, allowZeroDuration: hasAmounts || countOnly }));
     if (errs.length) return setErrors(errs);
     const method: EntryMethod =
       existing && existing.method !== 'duration' && existing.method !== 'range' ? existing.method : startAt ? 'range' : 'duration';
@@ -268,7 +273,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
               </div>
             </div>
           </FormSection>
-        <FormSection step={3} title="Goal, milestones and notes" summary={goal ? goal.name : 'optional'}>
+        <FormSection step={3} title="Goal and milestones" summary={goal ? goal.name : 'optional'}>
           <div className="flex items-end gap-2">
             <Field label="Related goal" className="flex-1">
               {(fid) => (
@@ -335,11 +340,13 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
               <p className="text-xs text-muted">Saved when you tap Save, with the entry’s date.</p>
             </div>
           )}
-          <Field label="Notes">{(fid) => <Textarea id={fid} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />}</Field>
+        </FormSection>
+        <FormSection step={4} title="Notes" summary={notes.trim() ? 'written' : 'optional'}>
+          <Field label="Notes">{(fid) => <Textarea id={fid} value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Anything about this entry: how it went, weights, feelings…" />}</Field>
         </FormSection>
 
         {errors.length > 0 && (
-          <ul className="rounded-xl bg-danger/10 p-3 text-sm text-danger" role="alert">
+          <ul ref={errRef} className="rounded-xl bg-danger/10 p-3 text-sm text-danger" role="alert">
             {errors.map((e) => <li key={e}>{e}</li>)}
           </ul>
         )}
