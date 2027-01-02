@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { sortDayEntries } from '@/domain/entries';
 import { formatDuration, formatTime, plural } from '@/domain/format';
-import { categoryColor, entryLabel } from '@/domain/hierarchy';
+import { categoryColor, entryActivityIds, entryLabel } from '@/domain/hierarchy';
 import { formatAmount, measuresText } from '@/domain/goals';
 import { rateSleep, SLEEP_TONE } from '@/domain/sleep';
 import type { Goal, TimeEntry } from '@/domain/types';
@@ -144,16 +144,26 @@ export function DayList({ entries, date }: { entries: TimeEntry[]; date?: string
         >
           <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold">{e.method === 'sleep' ? 'Sleep' : entryLabel(e, subs, lookup)}</span>
             {(() => {
               const range = e.startAt && e.endAt ? `${formatTime(e.startAt, use24)}–${formatTime(e.endAt, use24)}` : '';
-              const extra = subs.length > 1 ? subs.map((x) => lookup.subactivity.get(x.subactivityId)?.name).join(' · ') : '';
               const goalName = e.goalId ? snapshot.goals.find((g) => g.id === e.goalId)?.name : '';
-              // Sin repetir: si el objetivo se llama igual que la actividad, no se muestra dos veces.
-              const goal = goalName && !sameName(goalName, entryLabel(e, subs, lookup)) ? goalName : '';
-              const line = [goal, extra, range].filter(Boolean).join(' · ');
-              return line ? <span className="block truncate text-xs tabular-nums text-muted">{line}</span> : null;
+              const acts = entryActivityIds(e).map((id) => lookup.activity.get(id)?.name).filter(Boolean);
+              const subNames = subs.map((x) => lookup.subactivity.get(x.subactivityId)?.name).filter(Boolean);
+              // Varias actividades/subactividades: arriba el nombre general (track o categoría), abajo el detalle.
+              const many = acts.length > 1 || subNames.length > 1;
+              const title = e.method === 'sleep' ? 'Sleep' : many ? goalName || lookup.category.get(e.categoryId)?.name || entryLabel(e, subs, lookup) : entryLabel(e, subs, lookup);
+              const detail = many ? [...acts, ...subNames].filter((n) => !sameName(n, title)).join(' · ') : '';
+              // Sin repetir: si el objetivo se llama igual, no se muestra dos veces.
+              const goal = !many && goalName && !sameName(goalName, title) ? goalName : '';
+              const line = [goal, detail, range].filter(Boolean).join(' · ');
+              return (
+                <>
+                  <span className="block truncate text-sm font-semibold">{title}</span>
+                  {line ? <span className="block truncate text-xs tabular-nums text-muted">{line}</span> : null}
+                </>
+              );
             })()}
+
           </span>
           {e.method === 'sleep' ? (
             <span className="flex shrink-0 flex-col items-end">
