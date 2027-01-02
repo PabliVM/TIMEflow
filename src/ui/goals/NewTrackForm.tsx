@@ -26,6 +26,11 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   const [categoryId, setCategoryId] = useState('');
   // Varias actividades (misma categoría): la primera es la principal.
   const [actIds, setActIds] = useState<string[]>([]);
+  // Varias actividades: mismos valores para todas o cada una los suyos (se guarda un registro por actividad).
+  const [each, setEach] = useState(false);
+  const [per, setPer] = useState<Record<string, { dur: string; vals: Record<string, string> }>>({});
+  const perOf = (aid: string) => per[aid] ?? { dur: '', vals: {} };
+  const splitting = each && actIds.length > 1;
   const activityId = actIds.length === 1 ? actIds[0] : '';
   const mainActivityId = actIds[0] ?? '';
   // Varias subactividades en un mismo registro (medidas y tiempo, comunes).
@@ -83,7 +88,11 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
     if (!categoryId) return setErrors(['Choose what you did.']);
     if (parsed === null) return setErrors(['Invalid time: use H:MM (minutes 00–59).']);
     if ((start || end) && !range) return setErrors(['Enter both start and end times (different), or leave them empty.']);
-    const bad = metrics.find((m) => vals[m.id]?.trim() && !(Number(vals[m.id]) >= 0));
+    if (splitting) {
+      const badDur = actIds.find((a) => parseClockInput(perOf(a).dur) === null);
+      if (badDur) return setErrors([`Invalid time for ${snapshot.activities.find((x) => x.id === badDur)?.name}: use H:MM.`]);
+    }
+    const bad = metrics.find((m) => (splitting ? actIds.some((a) => perOf(a).vals[m.id]?.trim() && !(Number(perOf(a).vals[m.id]) >= 0)) : vals[m.id]?.trim() && !(Number(vals[m.id]) >= 0)));
     if (bad) return setErrors([`${bad.name}: enter a number.`]);
     const measures = Object.fromEntries(metrics.map((m) => [m.id, Number(vals[m.id] || 0)]).filter(([, v]) => (v as number) > 0));
     const seconds = parsed || range?.seconds || 0;
@@ -106,6 +115,21 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         const keep = (track.metrics ?? []).filter((m) => !metrics.some((x) => x.id === m.id) && snapshot.entries.some((e) => e.goalId === track!.id && e.measures?.[m.id]));
         await store.updateGoal(track.id, { metrics: [...metrics, ...keep] });
       }
+      if (splitting) {
+        // Un registro por actividad, cada uno con su tiempo, medidas y subactividades.
+        for (const aid of actIds) {
+          const pv = perOf(aid);
+          const ms = Object.fromEntries(metrics.map((m) => [m.id, Number(pv.vals[m.id] || 0)]).filter(([, v]) => (v as number) > 0));
+          const mine = subIds.filter((sid) => snapshot.subactivities.find((x) => x.id === sid)?.activityId === aid);
+          await store.saveEntry(
+            {
+              id: uuid(), date, categoryId, activityId: aid, durationSeconds: useTime ? (parseClockInput(pv.dur) ?? 0) : 0, method: 'duration',
+              goalId: track.id, measures: Object.keys(ms).length ? ms : undefined, notes: notes.trim(), timeZone: localTimeZone(), createdAt: t, updatedAt: t,
+            },
+            mine.map((x) => ({ subactivityId: x })),
+          );
+        }
+      }
       const entry: TimeEntry = {
         id: uuid(),
         date,
@@ -123,7 +147,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
         createdAt: t,
         updatedAt: t,
       };
-      await store.saveEntry(entry, subIds.map((x) => ({ subactivityId: x })));
+      if (!splitting) await store.saveEntry(entry, subIds.map((x) => ({ subactivityId: x })));
       if (targetId === '__new') {
         ui.toast('Logged · now set up your target');
         setGoalFor({ name, logCategoryId: categoryId, logActivityId: mainActivityId || undefined, trackId: track.id });
@@ -210,7 +234,42 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
             </button>
           )}
         </Level>
-        {metrics.length > 0 && (
+        {actIds.length > 1 && (
+          <div role="radiogroup" aria-label="Values" className="grid grid-cols-2 gap-1 rounded-xl bg-surface2 p-1">
+            {[['Same for all', false], ['Each different', true]].map(([label, v]) => (
+              <button key={String(label)} type="button" role="radio" aria-checked={each === v} onClick={() => setEach(v as boolean)}
+                className={cx('min-h-10 rounded-lg text-sm font-semibold', each === v ? 'bg-surface shadow-sm' : 'text-muted')}>
+                {label as string}
+              </button>
+            ))}
+          </div>
+        )}
+        {splitting && (
+          <div className="flex flex-col gap-3">
+            {actIds.map((aid) => {
+              const pv = perOf(aid);
+              const setPv = (p: Partial<{ dur: string; vals: Record<string, string> }>) => setPer({ ...per, [aid]: { ...pv, ...p } });
+              return (
+                <div key={aid} className="flex flex-col gap-2 rounded-xl border border-line p-3">
+                  <span className="text-sm font-semibold">{snapshot.activities.find((x) => x.id === aid)?.name}</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {useTime && (
+                      <Field label="Time">
+                        {(id) => <Input id={id} inputMode="numeric" placeholder="0:00" value={pv.dur} onChange={(e) => setPv({ dur: maskClockInput(e.target.value) })} className="font-mono tabular-nums" />}
+                      </Field>
+                    )}
+                    {metrics.map((m) => (
+                      <Field key={m.id} label={m.name}>
+                        {(id) => <Input id={id} type="number" min={0} inputMode="decimal" placeholder="0" value={pv.vals[m.id] ?? ''} onChange={(e) => setPv({ vals: { ...pv.vals, [m.id]: e.target.value } })} />}
+                      </Field>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {!splitting && metrics.length > 0 && (
           <div className="grid grid-cols-2 gap-3">
             {metrics.map((m) => (
               <Field key={m.id} label={m.agg === 'max' ? `${m.name} (${m.unit})` : m.name}>
@@ -219,7 +278,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         )}
-        {useTime && <Field label="Time · optional" hint={parsed ? `= ${formatDuration(parsed)}` : range ? `= ${formatDuration(range.seconds)} (from start–end)` : 'H:MM · e.g. 30 → 0:30'}>
+        {useTime && !splitting && <Field label="Time · optional" hint={parsed ? `= ${formatDuration(parsed)}` : range ? `= ${formatDuration(range.seconds)} (from start–end)` : 'H:MM · e.g. 30 → 0:30'}>
           {(id) => (
             <Input id={id} inputMode="numeric" autoComplete="off" placeholder="0:00" value={dur} onChange={(e) => setDur(maskClockInput(e.target.value))} className="max-w-[10rem] text-center font-mono text-xl tabular-nums sm:text-xl" />
           )}

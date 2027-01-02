@@ -126,7 +126,9 @@ export function DayList({ entries, date }: { entries: TimeEntry[]; date?: string
   const sorted = sortDayEntries(entries);
   const groups: { key: string; entries: TimeEntry[] }[] = [];
   for (const e of sorted) {
-    const key = e.method === 'sleep' ? e.id : e.activityId ? `a:${e.activityId}` : `c:${e.categoryId}`;
+    // Registros de un mismo track (p. ej. una sesión con valores por actividad) van juntos.
+    const track = e.goalId ? snapshot.goals.find((g) => g.id === e.goalId && g.type === 'log') : undefined;
+    const key = e.method === 'sleep' ? e.id : track ? `g:${track.id}` : e.activityId ? `a:${e.activityId}` : `c:${e.categoryId}`;
     const g = groups.find((x) => x.key === key);
     if (g) g.entries.push(e);
     else groups.push({ key, entries: [e] });
@@ -193,7 +195,8 @@ export function DayList({ entries, date }: { entries: TimeEntry[]; date?: string
         // Varios registros de la misma actividad: una barrita con el total que se despliega.
         const first = grp.entries[0];
         const color = categoryColor(lookup, first.categoryId);
-        const title = (first.activityId && lookup.activity.get(first.activityId)?.name) || lookup.category.get(first.categoryId)?.name || '—';
+        const groupTrack = grp.key.startsWith('g:') ? snapshot.goals.find((g) => `g:${g.id}` === grp.key) : undefined;
+        const title = groupTrack?.name || (first.activityId && lookup.activity.get(first.activityId)?.name) || lookup.category.get(first.categoryId)?.name || '—';
         const secs = grp.entries.reduce((a, e) => a + e.durationSeconds, 0);
         const byUnit = new Map<string, number>();
         for (const e of grp.entries) {
