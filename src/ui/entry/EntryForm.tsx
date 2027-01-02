@@ -67,6 +67,12 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
   const baseGoal = goalId ? snapshot.goals.find((g) => g.id === goalId) : undefined;
   // Medidas nuevas añadidas desde aquí (series, reps, kg…): se guardan en el objetivo/track al guardar.
   const [extraMetrics, setExtraMetrics] = useState<GoalMetric[]>([]);
+  // Medidas del track que no cuentas en este registro (al editar, las que no tenían valor).
+  const [off, setOff] = useState<Set<string>>(() =>
+    new Set(existing ? (baseGoal?.metrics ?? []).filter((m) => !existing.measures?.[m.id]).map((m) => m.id) : []),
+  );
+  // Time se puede desmarcar: registro solo con cantidades o conteo.
+  const [useTime, setUseTime] = useState(() => !existing || existing.durationSeconds > 0 || !!existing.startAt);
   const goal = baseGoal && extraMetrics.length ? { ...baseGoal, metrics: [...(baseGoal.metrics ?? []), ...extraMetrics] } : baseGoal;
   const hitoOptions = (goal?.milestones ?? []).filter((m) => !m.achievedAt || m.entryId === id);
   const toggleHito = (mid: string) =>
@@ -122,7 +128,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
 
   const save = async () => {
     if (busy) return;
-    const metricIds = new Set((goal?.metrics ?? []).map((m) => m.id));
+    const metricIds = new Set((goal?.metrics ?? []).map((m) => m.id).filter((id) => !off.has(id)));
     const amounts = Object.fromEntries(
       Object.entries(measures).filter(([k, v]) => metricIds.has(k) && v.trim() !== '' && Number(v) > 0).map(([k, v]) => [k, Number(v)]),
     );
@@ -130,18 +136,19 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
     if (Object.entries(measures).some(([k, v]) => metricIds.has(k) && v.trim() !== '' && !(Number(v) >= 0))) {
       return setErrors(['Amounts must be positive numbers.']);
     }
-    if (parsedDur === null) return setErrors(['Invalid duration: use H:MM (minutes 00–59).']);
-    const typed = parsedDur;
+    if (parsedDur === null && (useTime || lockedTimes)) return setErrors(['Invalid duration: use H:MM (minutes 00–59).']);
+    const timeOff = !useTime && !lockedTimes;
+    const typed = timeOff ? 0 : (parsedDur ?? 0);
     let durationSeconds = typed;
     let startAt: string | undefined;
     let endAt: string | undefined;
     const errs: string[] = [];
     // Tracks y sesiones se pueden contar sin tiempo (igual que al registrarlos).
-    const countOnly = goal?.type === 'log' || goal?.type === 'frequency' || (!!existing && !existing.durationSeconds);
+    const countOnly = timeOff || goal?.type === 'log' || goal?.type === 'frequency' || (!!existing && !existing.durationSeconds);
     if (!typed && !start && !end && !lockedTimes && !hasAmounts && !countOnly) {
       return setErrors([goal?.metrics?.length ? 'Enter a duration, a time range or an amount.' : 'Enter a duration or a start and end time.']);
     }
-    if (start || end || lockedTimes) {
+    if (!timeOff && (start || end || lockedTimes)) {
       if (!range) errs.push('Enter different start and end times, or leave both empty.');
       else {
         startAt = range.startAt;
@@ -232,8 +239,61 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
           <HierarchyPicker value={sel} onChange={setSel} />
         </FormSection>
 
-        <FormSection step={2} title="When and how long" summary={whenSummary}>
+        <FormSection step={2} title="When and how much" summary={whenSummary}>
             <Field label="Date">{(fid) => <Input id={fid} type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />}</Field>
+          {(
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">What do you count?</span>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" aria-pressed={useTime} disabled={!!lockedTimes} onClick={() => setUseTime(!useTime)}
+                  className={cx('min-h-9 rounded-full border px-3 text-xs font-semibold', useTime ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface')}>
+                  Time
+                </button>
+                {goal && COUNT_PRESETS.map((p) => {
+                  const savedM = baseGoal?.metrics?.find((m) => m.name.toLowerCase() === p.name.toLowerCase());
+                  const saved = !!savedM && !off.has(savedM.id);
+                  const added = extraMetrics.find((m) => m.name.toLowerCase() === p.name.toLowerCase());
+                  return (
+                    <button key={p.name} type="button" aria-pressed={!!(saved || added)}
+                      onClick={() => {
+                        if (savedM) { const n = new Set(off); if (n.has(savedM.id)) n.delete(savedM.id); else n.add(savedM.id); setOff(n); return; }
+                        setExtraMetrics(added ? extraMetrics.filter((m) => m.id !== added.id) : [...extraMetrics, { id: uuid(), ...p }]);
+                      }}
+                      className={cx('min-h-9 rounded-full border px-3 text-xs font-semibold', saved || added ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface')}>
+                      {p.name}
+                    </button>
+                  );
+                })}
+              </div>
+              {!goal && <p className="text-xs text-muted">To count reps, sets, weight… link a goal or track in step 3.</p>}
+            </div>
+          )}
+          {goal && goalMetrics(goal).some((m) => !off.has(m.id)) && (
+            <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">How much today</span>
+              <div className="grid grid-cols-2 gap-2">
+                {goalMetrics(goal).filter((m) => !off.has(m.id)).map((m) => (
+                  <Field key={m.id} label={m.name}>
+                    {(fid) => (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id={fid}
+                          type="number"
+                          min={0}
+                          inputMode="decimal"
+                          placeholder="0"
+                          value={measures[m.id] ?? ''}
+                          onChange={(e) => setMeasures({ ...measures, [m.id]: e.target.value })}
+                        />
+                        <span className="shrink-0 text-xs text-muted">{m.unit}</span>
+                      </div>
+                    )}
+                  </Field>
+                ))}
+              </div>
+                          </div>
+          )}
+            {useTime && <>
             <p className="rounded-xl bg-surface2 px-3 py-2 text-xs text-muted">Enter a duration, a time range or both. With a time range, duration is calculated for you.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-3">
@@ -277,6 +337,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
                 </p>
               </div>
             </div>
+            </>}
           </FormSection>
         <FormSection step={3} title="Goal and milestones" summary={goal ? goal.name : 'optional'}>
           <div className="flex items-end gap-2">
@@ -290,50 +351,6 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
             </Field>
             <Button icon="plus" onClick={() => setGoalFormOpen(true)}>New goal</Button>
           </div>
-          {goal && (
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted">What do you count?</span>
-              <div className="flex flex-wrap gap-1.5">
-                {COUNT_PRESETS.map((p) => {
-                  const saved = baseGoal?.metrics?.some((m) => m.name.toLowerCase() === p.name.toLowerCase());
-                  const added = extraMetrics.find((m) => m.name.toLowerCase() === p.name.toLowerCase());
-                  return (
-                    <button key={p.name} type="button" aria-pressed={!!(saved || added)} disabled={saved}
-                      onClick={() => setExtraMetrics(added ? extraMetrics.filter((m) => m.id !== added.id) : [...extraMetrics, { id: uuid(), ...p }])}
-                      className={cx('min-h-9 rounded-full border px-3 text-xs font-semibold', saved || added ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface')}>
-                      {p.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-          {goal && (goal.metrics ?? []).length > 0 && (
-            <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted">How much today</span>
-              <div className="grid grid-cols-2 gap-2">
-                {goalMetrics(goal).map((m) => (
-                  <Field key={m.id} label={m.name}>
-                    {(fid) => (
-                      <div className="flex items-center gap-2">
-                        <Input
-                          id={fid}
-                          type="number"
-                          min={0}
-                          inputMode="decimal"
-                          placeholder="0"
-                          value={measures[m.id] ?? ''}
-                          onChange={(e) => setMeasures({ ...measures, [m.id]: e.target.value })}
-                        />
-                        <span className="shrink-0 text-xs text-muted">{m.unit}</span>
-                      </div>
-                    )}
-                  </Field>
-                ))}
-              </div>
-              <p className="text-xs text-muted">Time is optional when you log an amount.</p>
-            </div>
-          )}
           {goal && (
             <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted">Milestones achieved this session</span>
