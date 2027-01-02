@@ -29,7 +29,7 @@ export function GoalsView() {
   const [creating, setCreating] = useState(false);
 
   const stats = useMemo(() => {
-    const live = snapshot.goals.filter((g) => !g.archived);
+    const live = snapshot.goals.filter((g) => !g.archived && g.type !== 'log'); // los tracks no son objetivos
     const since = addDays(today, -29);
     const hitos = snapshot.goals
       .flatMap((g) => (g.milestones ?? []).filter((m) => m.achievedAt).map((m) => ({ goal: g, m })))

@@ -174,6 +174,21 @@ export function currentStreak(days: Set<string>, today: string): number {
   return n;
 }
 
+/** Mejor racha de días seguidos. */
+export function bestStreak(days: Set<string>): number {
+  const sorted = [...days].sort();
+  let best = 0, run = 0, prev = '';
+  for (const d of sorted) {
+    const [y, m, dd] = d.split('-').map(Number);
+    const p = new Date(y, m - 1, dd - 1);
+    const pk = `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, '0')}-${String(p.getDate()).padStart(2, '0')}`;
+    run = prev === pk ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+  }
+  return best;
+}
+
 const metricKey = (m: GoalMetric) => m.name.trim().toLocaleLowerCase('en');
 
 /** Medidas del objetivo sin duplicados por nombre (la principal primero y gana). */

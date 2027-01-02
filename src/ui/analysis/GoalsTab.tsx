@@ -3,13 +3,13 @@
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDate, formatDayLong, formatDuration, formatPercent, plural } from '@/domain/format';
-import { formatAmount, GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, milestoneCount, primaryMetric, TEN_THOUSAND_HOURS, childGoalsOf, parentGoalOf } from '@/domain/goals';
+import { formatAmount, GOAL_STATUS_LABEL, GOAL_TYPE_LABEL, goalContribution, goalProgress, milestoneCount, primaryMetric, TEN_THOUSAND_HOURS, childGoalsOf, parentGoalOf, currentStreak, bestStreak } from '@/domain/goals';
 import type { GoalProgress } from '@/domain/goals';
 import { categoryColor, entryLabel } from '@/domain/hierarchy';
 import type { Lookup } from '@/domain/hierarchy';
 import { KpiList } from '../goals/Kpis';
 import { uuid } from '@/domain/ids';
-import { diffDays, nowIso } from '@/domain/time';
+import { addDays, diffDays, nowIso, todayKey } from '@/domain/time';
 import type { Goal, GoalLink, GoalStatus } from '@/domain/types';
 import { useStore } from '@/state/store';
 import { useToday } from '../hooks';
@@ -228,7 +228,11 @@ export function GoalList({ filter = 'active', showNew = true }: { filter?: GoalF
   const { snapshot, subsByEntry, lookup } = useStore();
   const [detail, setDetail] = useState<string | null>(null);
   const [edit, setEdit] = useState<string | null | undefined>(undefined);
-  const goals = snapshot.goals.filter((g) => matchesFilter(g, filter)).sort((a, b) => Number(a.archived) - Number(b.archived) || a.createdAt.localeCompare(b.createdAt));
+  const all = snapshot.goals.filter((g) => matchesFilter(g, filter)).sort((a, b) => Number(a.archived) - Number(b.archived) || a.createdAt.localeCompare(b.createdAt));
+  // Los tracks no son objetivos: van aparte, con su racha.
+  const goals = all.filter((g) => g.type !== 'log');
+  const tracks = all.filter((g) => g.type === 'log');
+  const today = todayKey();
   const detailGoal = detail ? snapshot.goals.find((g) => g.id === detail) : undefined;
 
   return (
@@ -238,7 +242,7 @@ export function GoalList({ filter = 'active', showNew = true }: { filter?: GoalF
           <Button icon="plus" variant="primary" onClick={() => setEdit(null)}>New goal</Button>
         </div>
       )}
-      {!goals.length ? (
+      {!goals.length && tracks.length ? null : !goals.length ? (
         <Empty>
           {filter === 'achieved'
             ? 'You haven’t achieved any goals yet.'
@@ -288,6 +292,41 @@ export function GoalList({ filter = 'active', showNew = true }: { filter?: GoalF
               </button>
             );
           })}
+        </div>
+      )}
+      {tracks.length > 0 && (
+        <div className="flex flex-col gap-2 pt-2">
+          <div className="flex items-center gap-2 self-start rounded-full bg-surface/85 px-3 py-1.5 backdrop-blur">
+            <Icon name="flame" size={16} className="text-accent" />
+            <span className="text-sm font-semibold">Tracks</span>
+            <span className="text-xs text-muted">· not goals, just what you count</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {tracks.map((g) => {
+              const p = goalProgress(g, snapshot.goalLinks.filter((l) => l.goalId === g.id), snapshot.entries, subsByEntry);
+              const days = new Set(p.byDate.keys());
+              const streak = currentStreak(days, today);
+              const best = bestStreak(days);
+              const week = [...days].filter((d) => d >= addDays(today, -6)).length;
+              const w = goalWhere(g, snapshot.goalLinks, lookup);
+              return (
+                <button key={g.id} type="button" onClick={() => setDetail(g.id)}
+                  className={cx('flex items-center gap-3 rounded-2xl border border-dashed border-line bg-surface/80 px-4 py-3 text-left hover:border-accent/50', g.archived && 'opacity-60')}>
+                  <span className={cx('flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl', streak ? 'bg-accent/15 text-accent' : 'bg-surface2 text-muted')}>
+                    <span className="font-mono text-base font-semibold leading-none tabular-nums">{streak}</span>
+                    <Icon name="flame" size={12} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{g.name}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {streak ? `${plural(streak, 'day')} in a row` : 'No streak'} · best {best} · {week}/7 this week
+                    </span>
+                    {w.text && <span className="block truncate text-xs text-muted">{w.text}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
       {detailGoal && <GoalDetail goal={detailGoal} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); setEdit(detailGoal.id); }} />}
