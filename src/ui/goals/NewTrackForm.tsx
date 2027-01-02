@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { computeRange, validateEntry } from '@/domain/entries';
 import { formatDuration, maskClockInput, parseClockInput } from '@/domain/format';
-import { bySort, CATEGORY_COLORS } from '@/domain/hierarchy';
+import { bySort, CATEGORY_COLORS, entryActivityIds } from '@/domain/hierarchy';
 import { uuid } from '@/domain/ids';
 import { localTimeZone, nowIso, todayKey } from '@/domain/time';
 import type { Goal, GoalMetric, TimeEntry } from '@/domain/types';
@@ -19,30 +19,40 @@ import { useUI } from '../ui-context';
  * Registrar algo que has hecho sin objetivo (p. ej. "hoy he corrido 30 min", "300 sentadillas").
  * Se guarda como Track con el nombre de la subactividad/actividad, para poder contarlo después.
  */
-export function NewTrackForm({ onClose }: { onClose: () => void }) {
+export function NewTrackForm({ onClose, track: fixed, date: initialDate }: { onClose: () => void; track?: Goal; date?: string }) {
   const store = useStore();
   const { snapshot } = store;
   const ui = useUI();
-  const [categoryId, setCategoryId] = useState('');
+  // Repetir un track: parte de su última sesión (categoría, actividades, subactividades y modo).
+  const [session] = useState(() => {
+    if (!fixed) return [] as TimeEntry[];
+    const mine = snapshot.entries.filter((e) => e.goalId === fixed.id).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+    return mine.length ? mine.filter((e) => e.date === mine[0].date && e.createdAt === mine[0].createdAt) : [];
+  });
+  const [categoryId, setCategoryId] = useState(() => session[0]?.categoryId ?? fixed?.logCategoryId ?? '');
   // Varias actividades (misma categoría): la primera es la principal.
-  const [actIds, setActIds] = useState<string[]>([]);
+  const [actIds, setActIds] = useState<string[]>(() =>
+    session.length ? [...new Set(session.flatMap((e) => entryActivityIds(e)))] : fixed?.logActivityId ? [fixed.logActivityId] : [],
+  );
   // Varias actividades: mismos valores para todas o cada una los suyos (se guarda un registro por actividad).
-  const [each, setEach] = useState(false);
+  const [each, setEach] = useState(session.length > 1);
   const [per, setPer] = useState<Record<string, { dur: string; vals: Record<string, string> }>>({});
   const perOf = (aid: string) => per[aid] ?? { dur: '', vals: {} };
   const splitting = each && actIds.length > 1;
   const activityId = actIds.length === 1 ? actIds[0] : '';
   const mainActivityId = actIds[0] ?? '';
   // Varias subactividades en un mismo registro (medidas y tiempo, comunes).
-  const [subIds, setSubIds] = useState<string[]>([]);
+  const [subIds, setSubIds] = useState<string[]>(() =>
+    session.flatMap((e) => snapshot.entrySubactivities.filter((l) => l.entryId === e.id).map((l) => l.subactivityId)),
+  );
   const subactivityId = subIds.length === 1 && actIds.length <= 1 ? subIds[0] : '';
-  const [date, setDate] = useState(todayKey());
+  const [date, setDate] = useState(initialDate ?? todayKey());
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [dur, setDur] = useState('');
   // Qué cuentas: tiempo y/o medidas (series, reps, peso…). Se recuerdan en el track.
-  const [useTime, setUseTime] = useState(true);
-  const [metrics, setMetrics] = useState<GoalMetric[]>([]);
+  const [useTime, setUseTime] = useState(() => !fixed || !fixed.metrics?.length || snapshot.entries.some((e) => e.goalId === fixed.id && e.durationSeconds > 0));
+  const [metrics, setMetrics] = useState<GoalMetric[]>(fixed?.metrics ?? []);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [custom, setCustom] = useState<{ name: string; unit: string } | null>(null);
   const trackFor = (n: string) => {
@@ -51,6 +61,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   };
   /** Al elegir qué has hecho: si ya existe ese track, carga lo que cuenta. */
   const loadCounts = (n: string) => {
+    if (fixed) return; // repitiendo un track: se queda con lo que cuenta ese track
     const t = trackFor(n);
     if (!t) return;
     setMetrics(t.metrics ?? []);
@@ -71,6 +82,11 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const cats = snapshot.categories.filter((c) => !c.archived).sort(bySort);
+  const lastUse = new Map<string, string>();
+  for (const e of snapshot.entries) if (e.goalId && (lastUse.get(e.goalId) ?? '') < e.date + e.createdAt) lastUse.set(e.goalId, e.date + e.createdAt);
+  const tracks = snapshot.goals
+    .filter((g) => g.type === 'log' && !g.archived && g.status !== 'achieved')
+    .sort((a, b) => (lastUse.get(b.id) ?? '').localeCompare(lastUse.get(a.id) ?? '') || a.name.localeCompare(b.name));
   const acts = snapshot.activities.filter((a) => a.categoryId === categoryId && !a.archived).sort(bySort);
   const subs = snapshot.subactivities
     .filter((x) => actIds.includes(x.activityId) && !x.archived)
@@ -103,7 +119,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
     try {
       const t = nowIso();
       // Reutiliza el track si ya existe con ese nombre; si no, lo crea.
-      let track: Goal | undefined = trackFor(name);
+      let track: Goal | undefined = fixed ? snapshot.goals.find((g) => g.id === fixed.id) : trackFor(name);
       if (!track) {
         track = {
           id: uuid(), name, description: '', type: 'log', startDate: date, status: 'in_progress', archived: false, showTenThousand: false,
@@ -150,7 +166,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
       if (!splitting) await store.saveEntry(entry, subIds.map((x) => ({ subactivityId: x })));
       if (targetId === '__new') {
         ui.toast('Logged · now set up your target');
-        setGoalFor({ name, logCategoryId: categoryId, logActivityId: mainActivityId || undefined, trackId: track.id });
+        setGoalFor({ name: fixed?.name ?? name, logCategoryId: categoryId, logActivityId: mainActivityId || undefined, trackId: track.id });
         return;
       }
       if (targetId) await store.setGoalParent(track.id, targetId);
@@ -169,7 +185,7 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
     <Sheet
       open
       onClose={onClose}
-      title="New track"
+      title={fixed ? 'Track' : 'New track'}
       footer={
         <>
           <Button className="flex-1" onClick={onClose}>Cancel</Button>
@@ -178,7 +194,22 @@ export function NewTrackForm({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-5">
-        <p className="text-sm text-muted">Something you did, with no goal behind it: a run, 300 squats… Next time it’s one tap away.</p>
+        {fixed && (
+          <div role="radiogroup" aria-label="Which track" className="flex flex-wrap gap-2">
+            {tracks.map((t) => (
+              <button key={t.id} type="button" role="radio" aria-checked={t.id === fixed.id}
+                onClick={() => t.id !== fixed.id && ui.openQuickLog({ goalId: t.id, date })}
+                className={cx('min-h-10 rounded-full border px-3.5 text-sm font-semibold', t.id === fixed.id ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface hover:bg-surface2')}>
+                {t.name}
+              </button>
+            ))}
+            <button type="button" onClick={() => { onClose(); ui.setGoalFormOpen('log'); }}
+              className="min-h-10 rounded-full border border-dashed border-line px-3.5 text-sm font-semibold text-accent">
+              + New
+            </button>
+          </div>
+        )}
+        {!fixed && <p className="text-sm text-muted">Something you did, with no goal behind it: a run, 300 squats… Next time it’s one tap away.</p>}
         <Level title="What did you do?">
           {cats.map((c) => (
             <Chip key={c.id} on={categoryId === c.id} color={c.color} onClick={() => { setCategoryId(c.id); setActIds([]); setSubIds([]); loadCounts(nameOf(c.id, '', '')); }}>

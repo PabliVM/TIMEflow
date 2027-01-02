@@ -12,6 +12,7 @@ import { useStore } from '@/state/store';
 import { readLocal, writeLocal } from '../hooks';
 import { Icon } from '../icons';
 import { GoalForm } from './GoalForm';
+import { NewTrackForm } from './NewTrackForm';
 import { Button, Field, Input, Sheet, Textarea, cx } from '../primitives';
 import { useUI } from '../ui-context';
 import type { QuickLogRequest } from '../ui-context';
@@ -19,10 +20,13 @@ import type { QuickLogRequest } from '../ui-context';
 const QUICK = [15, 30, 45, 60];
 
 export function QuickLog() {
-  const { quickLog } = useUI();
+  const ui = useUI();
+  const { quickLog } = ui;
   const { snapshot } = useStore();
   const goal = quickLog ? snapshot.goals.find((g) => g.id === quickLog.goalId) : undefined;
   if (!quickLog || !goal) return null;
+  // Tracks: mismo formulario que New track (varias actividades, valores comunes o por actividad).
+  if (goal.type === 'log') return <NewTrackForm key={goal.id} track={goal} date={quickLog.date} onClose={() => ui.openQuickLog(null)} />;
   return <QuickLogInner key={`${goal.id}-${quickLog.activityId ?? ''}`} goal={goal} req={quickLog} />;
 }
 
