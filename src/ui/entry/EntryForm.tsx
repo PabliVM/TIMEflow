@@ -6,10 +6,11 @@ import { formatDuration, maskClockInput, parseClockInput, toClockInput } from '@
 import { goalMetrics } from '@/domain/goals';
 import { uuid } from '@/domain/ids';
 import { localTimeZone, nowIso, timeOfDay, todayKey } from '@/domain/time';
-import type { EntryMethod, TimeEntry } from '@/domain/types';
+import type { EntryMethod, GoalMetric, TimeEntry } from '@/domain/types';
 import { useStore, UserError } from '@/state/store';
 import { GoalForm } from '../goals/GoalForm';
 import { AddMilestone } from '../goals/Milestones';
+import { COUNT_PRESETS } from '../goals/Metrics';
 import { Icon } from '../icons';
 import { Button, Field, FormSection, Input, Select, Sheet, Textarea, cx } from '../primitives';
 import { useUI } from '../ui-context';
@@ -63,7 +64,10 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
   const [measures, setMeasures] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(existing?.measures ?? {}).map(([k, v]) => [k, String(v)])),
   );
-  const goal = goalId ? snapshot.goals.find((g) => g.id === goalId) : undefined;
+  const baseGoal = goalId ? snapshot.goals.find((g) => g.id === goalId) : undefined;
+  // Medidas nuevas añadidas desde aquí (series, reps, kg…): se guardan en el objetivo/track al guardar.
+  const [extraMetrics, setExtraMetrics] = useState<GoalMetric[]>([]);
+  const goal = baseGoal && extraMetrics.length ? { ...baseGoal, metrics: [...(baseGoal.metrics ?? []), ...extraMetrics] } : baseGoal;
   const hitoOptions = (goal?.milestones ?? []).filter((m) => !m.achievedAt || m.entryId === id);
   const toggleHito = (mid: string) =>
     setHitos((s) => {
@@ -168,6 +172,7 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
     } as TimeEntry;
     setBusy(true);
     try {
+      if (baseGoal && extraMetrics.length) await store.updateGoal(baseGoal.id, { metrics: [...(baseGoal.metrics ?? []), ...extraMetrics] });
       await store.saveEntry(entry, sel.subs);
       await saveHitos(date);
       const marked = (goalId ? hitos.size : 0) + newHitos.length;
@@ -285,6 +290,24 @@ function EntryFormInner({ req }: { req: EntryFormRequest }) {
             </Field>
             <Button icon="plus" onClick={() => setGoalFormOpen(true)}>New goal</Button>
           </div>
+          {goal && (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">What do you count?</span>
+              <div className="flex flex-wrap gap-1.5">
+                {COUNT_PRESETS.map((p) => {
+                  const saved = baseGoal?.metrics?.some((m) => m.name.toLowerCase() === p.name.toLowerCase());
+                  const added = extraMetrics.find((m) => m.name.toLowerCase() === p.name.toLowerCase());
+                  return (
+                    <button key={p.name} type="button" aria-pressed={!!(saved || added)} disabled={saved}
+                      onClick={() => setExtraMetrics(added ? extraMetrics.filter((m) => m.id !== added.id) : [...extraMetrics, { id: uuid(), ...p }])}
+                      className={cx('min-h-9 rounded-full border px-3 text-xs font-semibold', saved || added ? 'border-accent bg-accent text-accentfg' : 'border-line bg-surface')}>
+                      {p.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {goal && (goal.metrics ?? []).length > 0 && (
             <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted">How much today</span>
